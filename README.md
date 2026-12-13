@@ -40,7 +40,6 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 ## Quick start
 
 ```bash
-git clone <this repo> ~/projects/coding/herdr-iso-space
 cd ~/projects/coding/herdr-iso-space
 npm ci
 npm run check
@@ -197,6 +196,7 @@ herdr-iso-space/
 ├── deploy/herdr-space.service
 ├── scripts/test-ws.mjs
 ├── DESIGN.md                visual direction and engine contract
+├── QA.md                    test evidence, design gate, known gaps
 └── AGENTS.md                build, architecture, and conventions
 ```
 
@@ -215,3 +215,5 @@ Working prototype, verified against live hc 0.1.23 sessions and the built-in moc
 - Frontend payload: about 99KB raw across `public/`, with zero external fonts, images, or libraries.
 - Browser checks: Playwright pass at 1440x900, 390x844, and 320x700 with no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
 - Server checks: `tsc` clean, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, and a read-only static path with traversal protection.
+
+See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps.
