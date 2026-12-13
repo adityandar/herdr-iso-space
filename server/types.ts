@@ -64,7 +64,7 @@ export interface Agent {
 export interface Workspace {
   /** Stable id: herdr.space label / workspace slug, or "team:<terminal id>". */
   id: string;
-  /** Display name, e.g. "katalogin-backend" or "opencode-t11 team". */
+  /** Display name, e.g. "katalogin-backend" or "katalogin-backend / t11". */
   name: string;
   /** Best-known working directory for the room label. */
   path: string;

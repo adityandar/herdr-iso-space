@@ -144,7 +144,7 @@ Rules:
 
 The simulator must exercise: a team room with a busy subagent, a finished
 subagent that leaves after the hold, nested depth, and at least three room
-archetypes. Keep four base workspaces and add subagents in `atlas-api` and
+archetypes. Keep four base workspaces and add subagents in `atlas-ops` and
 `research-notes`.
 
 ## Budget

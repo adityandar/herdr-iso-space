@@ -385,6 +385,7 @@
         if (!canvas || typeof canvas.getContext !== "function") return noopEngine();
         var ctx = canvas.getContext("2d");
         if (!ctx) return noopEngine();
+        ctx.imageSmoothingEnabled = false;
         options = options || {};
         var onSelect = typeof options.onSelect === "function" ? options.onSelect : null;
         var onHover = typeof options.onHover === "function" ? options.onHover : null;
@@ -407,6 +408,7 @@
         var fitPending = false;
         var selectedId = null;
         var rooms = [];
+        var lastRoomCount = 0;
         var roomById = Object.create(null);
         var agentById = Object.create(null);
         var hoverKey = "";
@@ -494,7 +496,7 @@
                 padTop = W < 900 ? 84 : 64,
                 padBottom = W < 900 ? 124 : 96;
             var z = Math.min(1.05, (W - padX * 2) / (maxX - minX), (H - padTop - padBottom) / (maxY - minY));
-            z = clamp(z, .24, 2.2);
+            z = clamp(z, .18, 2.2);
             target.x = (minX + maxX) / 2;
             target.y = (minY + maxY) / 2 + (padBottom - padTop) / (2 * z);
             target.z = z;
@@ -509,7 +511,7 @@
         }
 
         function zoomAt(sx, sy, factor) {
-            var nz = clamp(target.z * factor, .24, 2.2);
+            var nz = clamp(target.z * factor, .18, 2.2);
             if (Math.abs(nz - target.z) < 1e-4) return;
             var wx = (sx - W / 2) / target.z + target.x;
             var wy = (sy - H / 2) / target.z + target.y;
@@ -546,8 +548,7 @@
             layoutRooms();
             dropCaches();
             if (rooms.length) {
-                if (!hasFit || fitPending) fitAllView(true);
-                else if (!userMoved) fitAllView(true)
+                if (!hasFit || fitPending || !userMoved) fitAllView(true)
             }
         }
 
@@ -758,6 +759,7 @@
                         taskDetail: typeof a.taskDetail === "string" ? a.taskDetail : null,
                         taskKind: typeof a.taskKind === "string" ? a.taskKind : null,
                         parentId: typeof a.parentId === "string" ? a.parentId : null,
+                        depth: typeof a.depth === "number" ? a.depth : 0,
                         isSubagent: a.isSubagent === true,
                         isLead: a.isLead === true,
                         subagentCount: typeof a.subagentCount === "number" ? a.subagentCount : 0,
@@ -844,7 +846,10 @@
             if (!hasFit) {
                 if (W > 0) fitAllView(true);
                 else fitPending = true
+            } else if (!userMoved && lastRoomCount !== rooms.length) {
+                fitAllView(false)
             }
+            lastRoomCount = rooms.length
         }
 
         function setSelectedAgent(id) {
@@ -1206,7 +1211,7 @@
                         p.x += p.vx * dt;
                         p.y += p.vy * dt
                     }
-                    if (a.eff === "working" && a.pose === "seated" && total < 40 && t >= a.nextParticle) {
+                    if (a.eff === "working" && a.pose === "seated" && total < 24 && t >= a.nextParticle) {
                         var D = a.desk >= 0 ? roomSeats(room)[a.desk] : null;
                         var wx, wy;
                         if (D) {
@@ -1562,10 +1567,10 @@
             g.strokeRect(p[0] + 5, p[1] - 12, 8, 6);
             g.strokeRect(p[0] + 16, p[1] - 10, 10, 4);
             var notes = [
-                ["#fbbf24", .54, 0],
-                ["#5eead4", .61, 1],
-                ["#7dd3fc", .68, 0],
-                ["#fbbf24", .72, 1]
+                ["#d8c48a", .54, 0],
+                ["#9fb8ae", .61, 1],
+                ["#b7c9d8", .68, 0],
+                ["#c9a98a", .72, 1]
             ];
             for (var n = 0; n < notes.length; n++) {
                 var u = notes[n][1];
@@ -1989,11 +1994,30 @@
             g.beginPath();
             g.ellipse(x, y + 3, 16, 5.5, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, w, d, h, "#151e2a", "#0b131d", "#09111a", "rgba(120,155,190,0.18)");
+            box(g, cx, cy, w, d, h, "#232f3d", "#151f2a", "#101821", "rgba(236,230,218,0.16)");
             var x4 = lx(cx - w / 2, cy + d / 2);
             var y4 = ly(cx - w / 2, cy + d / 2);
             var x3 = lx(cx + w / 2, cy + d / 2);
             var y3 = ly(cx + w / 2, cy + d / 2);
+            g.fillStyle = "#0a1018";
+            g.fillRect(x4 - 1, y4 - 1.5, 2, 2.5);
+            g.fillRect(x3 - 1, y3 - 1.5, 2, 2.5);
+            g.fillStyle = "#2a3947";
+            g.beginPath();
+            g.moveTo(lerp(x4, x3, .08), lerp(y4, y3, .08) - h * .92);
+            g.lineTo(lerp(x4, x3, .92), lerp(y4, y3, .92) - h * .92);
+            g.lineTo(lerp(x4, x3, .92), lerp(y4, y3, .92) - h * .70);
+            g.lineTo(lerp(x4, x3, .08), lerp(y4, y3, .08) - h * .70);
+            g.closePath();
+            g.fill();
+            g.fillStyle = "#c8d2dd";
+            g.beginPath();
+            g.moveTo(lerp(x4, x3, .36), lerp(y4, y3, .36) - h * .88);
+            g.lineTo(lerp(x4, x3, .64), lerp(y4, y3, .64) - h * .88);
+            g.lineTo(lerp(x4, x3, .64), lerp(y4, y3, .64) - h * .84);
+            g.lineTo(lerp(x4, x3, .36), lerp(y4, y3, .36) - h * .84);
+            g.closePath();
+            g.fill();
             g.strokeStyle = "rgba(130,165,200,0.16)";
             g.lineWidth = .8;
             for (var i = 1; i < 5; i++) {
@@ -2163,7 +2187,7 @@
         }
 
         function buildCache(room) {
-            var S = 2;
+            var S = Math.min(2, Math.max(1, DPR || 1));
             var X = -302,
                 Y = -182,
                 CW = 604,
@@ -2235,7 +2259,7 @@
         }
 
         function buildDeskCache(room) {
-            var S = 2;
+            var S = Math.min(2, Math.max(1, DPR || 1));
             var X = -188,
                 Y = -118,
                 CW = 376,
@@ -2616,57 +2640,6 @@
                         ctx.fillStyle = "rgba(94,234,212," + a.toFixed(3) + ")";
                         ctx.fillText(p.glyph, sx, sy)
                     }
-                }
-            }
-            ctx.textAlign = "left";
-            ctx.textBaseline = "alphabetic"
-        }
-
-        function drawBadges(t) {
-            for (var i = 0; i < rooms.length; i++) {
-                var room = rooms[i];
-                if (!roomVisible(room)) continue;
-                var arr = room.agents;
-                for (var j = 0; j < arr.length; j++) {
-                    var a = arr[j];
-                    var st = null;
-                    if (a.eff === "blocked") st = "blocked";
-                    else if ((a.status === "done" || a.status === "error") && t < a.badgeUntil) st = a.status;
-                    if (!st) continue;
-                    var f = agentFeet(a);
-                    var sx = (f.x - view.x) * view.z + W / 2;
-                    var sy = (f.y - view.y) * view.z + H / 2;
-                    var lift = a.pose === "seated" ? 33 : 40;
-                    var by = sy - lift * view.z - 7;
-                    if (sx < -30 || sx > W + 30 || by < -30 || by > H + 30) continue;
-                    var col = STATUS[st];
-                    var scale = 1;
-                    if (st === "blocked") {
-                        if (!reduced) scale = 1 + Math.sin(t * .006) * .07
-                    } else {
-                        var age = t - (a.badgeUntil - 1e4);
-                        if (!reduced && age < 220) scale = .62 + .38 * easeInOut(age / 220);
-                        if (!reduced) by += Math.sin(t * .002 + a.phase) * 1.4
-                    }
-                    var size = 18 * scale;
-                    var x = Math.round(sx - size / 2);
-                    var y = Math.round(by - size / 2);
-                    ctx.save();
-                    ctx.shadowColor = hexA(col, .45);
-                    ctx.shadowBlur = 6;
-                    ctx.fillStyle = "rgba(8,13,20,0.94)";
-                    rr(ctx, x, y, size, size, 5);
-                    ctx.fill();
-                    ctx.restore();
-                    ctx.strokeStyle = hexA(col, .55);
-                    ctx.lineWidth = 1;
-                    rr(ctx, x + .5, y + .5, size - 1, size - 1, 5);
-                    ctx.stroke();
-                    ctx.fillStyle = col;
-                    ctx.font = SANS_11;
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-                    ctx.fillText(GLYPH[st], x + size / 2, y + size / 2 + .5)
                 }
             }
             ctx.textAlign = "left";
@@ -3235,7 +3208,7 @@
                         var dx = arr[1].x - arr[0].x;
                         var dy = arr[1].y - arr[0].y;
                         var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-                        var nz = clamp(pinch.z * (dist / pinch.d), .24, 2.2);
+                        var nz = clamp(pinch.z * (dist / pinch.d), .18, 2.2);
                         target.z = nz;
                         target.x = pinch.wx - (mx - W / 2) / nz;
                         target.y = pinch.wy - (my - H / 2) / nz;

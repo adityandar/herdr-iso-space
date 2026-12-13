@@ -40,6 +40,7 @@ const COPY_FILES = [
   "docs/copy-subagent-rooms.md",
   "docs/scene-art-direction.md",
   "docs/design-review.md",
+  "docs/qa-features.md",
 ];
 
 const DASHBOARD_BUDGET = 125_000;

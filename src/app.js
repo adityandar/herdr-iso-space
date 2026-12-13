@@ -461,6 +461,9 @@ var roomName = asString(workspace.name, "workspace");
 if (isTeamRoom(workspace)) parts.push("in team room " + roomName);
 else parts.push("in " + roomName);
 var company = teamContext(agent, workspace);
+if (agent.isSubagent && asNumber(agent.depth, 0) > 0) {
+parts.push("level " + (asNumber(agent.depth, 0) + 1));
+}
 if (company && company.lead && String(company.lead.agent.id) !== String(agent.id)) {
 parts.push("reports to " + displayName(company.lead.agent));
 } else if (company && company.isLead && company.subagentCount > 0) {
