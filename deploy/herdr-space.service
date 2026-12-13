@@ -1,0 +1,40 @@
+[Unit]
+Description=Herdr Isometric Space (2.5D dashboard for hc agents)
+Documentation=file:///opt/herdr-iso-space/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Change User, Group, WorkingDirectory and HC_BIN to match the hc account.
+User=adityandar
+Group=adityandar
+WorkingDirectory=/opt/herdr-iso-space
+
+# hc talks to a per-user Unix socket. XDG_RUNTIME_DIR is required.
+Environment=NODE_ENV=production
+Environment=HOST=0.0.0.0
+Environment=PORT=7420
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=HC_BIN=/home/adityandar/.local/bin/hc
+# Add --mock here only for demos without hc.
+ExecStart=/usr/bin/node /opt/herdr-iso-space/dist/index.js
+
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+KillSignal=SIGTERM
+SyslogIdentifier=herdr-space
+
+# Modest hardening. Relax only if the local hc setup needs it.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

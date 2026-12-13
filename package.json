@@ -1,0 +1,29 @@
+{
+  "name": "herdr-iso-space",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 2.5D isometric virtual office for live Herdr Core (hc) agents.",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "prestart": "npm run build",
+    "start": "node dist/index.js",
+    "dev": "tsx watch server/index.ts",
+    "mock": "npm start -- --mock",
+    "test:ws": "node scripts/test-ws.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

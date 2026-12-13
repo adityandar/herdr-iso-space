@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <meta name="color-scheme" content="dark">
+  <title>Herdr Space</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1 class="sr-only">Herdr Space live agent office</h1>
+
+  <header id="topbar">
+    <p class="brand" aria-label="Herdr Space">HERDR <span class="brand-slash" aria-hidden="true">//</span> SPACE</p>
+
+    <div id="conn" data-state="connecting" role="status" aria-live="polite">
+      <span class="conn-dot" aria-hidden="true"></span>
+      <span id="conn-label">Connecting</span>
+    </div>
+
+    <div id="server-meta" class="server-meta mono" hidden></div>
+
+    <div class="topbar-stats">
+      <p class="stat">
+        <span class="stat-label">Rooms</span>
+        <span id="stat-rooms" class="mono">0</span>
+      </p>
+      <ul class="pills" aria-label="Agent status">
+        <li class="pill" data-status="working">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="pill-label">Working</span>
+          <span id="count-working" class="count">0</span>
+        </li>
+        <li class="pill" data-status="blocked">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="pill-label">Needs input</span>
+          <span id="count-blocked" class="count">0</span>
+        </li>
+        <li class="pill" data-status="idle">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="pill-label">Idle</span>
+          <span id="count-idle" class="count">0</span>
+        </li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="scene" aria-label="Office floor">
+    <canvas id="office" tabindex="0" aria-label="Isometric office of live Herdr agents. Use arrow keys to pan, plus and minus to zoom, 0 to fit all, and brackets to cycle agents."></canvas>
+
+    <div id="controls" role="group" aria-label="Camera controls">
+      <button id="fit-btn" class="btn btn-secondary" type="button">Fit all</button>
+      <p id="hint">
+        <span class="hint-pointer">Drag to pan &middot; Scroll to zoom</span>
+        <span class="hint-touch">Drag to pan &middot; Pinch to zoom</span>
+      </p>
+    </div>
+  </main>
+
+  <aside id="inspector" aria-hidden="true" aria-labelledby="inspector-agent" inert>
+    <div id="sheet-grip" class="sheet-grip" aria-hidden="true"><span></span></div>
+
+    <div class="inspector-head">
+      <div class="ws-context">
+        <p class="eyebrow">Workspace</p>
+        <h2 id="inspector-ws-name" class="ws-name">Workspace</h2>
+        <p id="inspector-ws-path" class="ws-path mono">/</p>
+      </div>
+      <button id="inspector-close" class="icon-btn" type="button" aria-label="Close inspector">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+
+    <div class="inspector-body">
+      <div class="agent-head">
+        <h2 id="inspector-agent" class="agent-name">Agent</h2>
+        <span id="inspector-status" class="status-badge" data-status="idle">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="inspector-status-label">Idle</span>
+        </span>
+      </div>
+
+      <p class="agent-meta mono">
+        <span id="inspector-role">Agent</span>
+        <span class="sep" aria-hidden="true">&middot;</span>
+        <span id="inspector-id">id</span>
+        <span id="inspector-machine-wrap" hidden>
+          <span class="sep" aria-hidden="true">&middot;</span>
+          <span id="inspector-machine"></span>
+        </span>
+      </p>
+
+      <p id="inspector-task" class="task">No task reported.</p>
+
+      <dl class="meta-grid">
+        <div>
+          <dt>Last active</dt>
+          <dd id="inspector-last" class="mono">just now</dd>
+        </div>
+        <div>
+          <dt>Turn</dt>
+          <dd id="inspector-turn" class="mono">0</dd>
+        </div>
+      </dl>
+
+      <div id="inspector-progress-wrap" class="progress-wrap" hidden>
+        <div class="progress-head">
+          <span>Progress</span>
+          <span id="inspector-progress-label" class="mono">0%</span>
+        </div>
+        <div id="inspector-progress-track" class="progress-track" role="progressbar" aria-label="Agent progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="inspector-progress-bar"></div>
+        </div>
+      </div>
+
+      <button id="copy-btn" class="btn btn-primary copy-btn" type="button" data-label="Copy command">
+        <span id="copy-label">Copy command</span>
+        <span id="copy-command" class="copy-command mono">hc attach</span>
+      </button>
+
+      <div class="inspector-actions">
+        <button id="center-btn" class="btn btn-secondary" type="button" disabled>Center</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="state-layer" aria-live="polite">
+    <section id="state-loading" class="state-panel" aria-labelledby="loading-title">
+      <h2 id="loading-title" class="state-title">Reaching hc...</h2>
+      <div class="loading-bar" aria-hidden="true"><span></span></div>
+    </section>
+
+    <section id="state-empty" class="state-panel" aria-labelledby="empty-title" hidden>
+      <h2 id="empty-title" class="state-title">No agents on the floor</h2>
+      <p class="state-detail">Start one with <code class="inline-code mono">hc run opencode</code>. This floor fills in as soon as hc reports it.</p>
+      <div class="command-row">
+        <code id="empty-command" class="mono">hc run opencode</code>
+        <button id="empty-copy-btn" class="btn btn-primary btn-small" type="button" data-label="Copy">Copy</button>
+      </div>
+    </section>
+
+    <section id="state-error" class="state-panel" aria-labelledby="error-title" hidden>
+      <h2 id="error-title" class="state-title">Can't reach the Herdr bridge</h2>
+      <p id="error-detail" class="state-detail">The WebSocket did not connect. Check that the bridge is running, then retry.</p>
+      <button id="retry-btn" class="btn btn-secondary" type="button">Retry</button>
+    </section>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <nav aria-label="Agents">
+    <ul id="sr-agents" class="sr-only"></ul>
+  </nav>
+
+  <script src="iso-engine.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

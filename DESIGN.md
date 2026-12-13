@@ -1,0 +1,80 @@
+# Herdr Isometric Space: design and integration direction
+
+## Design read
+
+Reading this as: an operations instrument for one developer running a small fleet of AI coding agents, viewed as a miniature office at night, in a quiet technical style. Dial ENERGY 2 / RHYTHM 2 / MOTION 2.
+
+The product is not a marketing page. It is a live control surface. The office is the content; the HUD is the instrument glass. Every pixel either shows agent state or gets out of the way.
+
+## Identity decisions and reasons
+
+- **Ink navy field with a single warm paper text tone.** The dark theme is justified by the product: it runs unattended on a wall display or phone at night, beside a terminal. Not "dark because tech".
+- **One interactive accent: signal cyan (`#7dd3fc`).** Reserved for focus rings, the primary copy action, and selection. Status colors are functional data, not decoration.
+- **Functional status palette.** working `#5eead4`, blocked `#fbbf24`, idle `#94a3b8`, done `#4ade80`, error `#fb7185`. These never appear as generic decoration. They map one to one with agent state.
+- **Type.** UI text uses the system sans stack for legibility. IDs, paths, commands, counts, and room labels use the system monospace stack because they are machine data, not for terminal cosplay. No large monospace headings, no wide uppercase tracking.
+- **Glass as an accent, twice.** Only the top status bar and the inspector use backdrop blur. Reason: they float over the animated office and must preserve context underneath. No glass cards, no glass buttons, no glass room labels.
+- **Flat isometric shading, not gradients.** Room surfaces use two or three flat tones to read as 3D. A soft vignette grounds the scene. No blue-purple gradient, no glowing orbs, no dot-grid background, no neon everywhere.
+- **Motion is state, not decoration.** Typing, walking to the lounge, pulsing blocked alerts, and 10-second done/error badges all communicate real agent state. Camera easing exists to preserve spatial orientation. Nothing animates just to fill time.
+- **Identity motif: the raised isometric room pod with a thin signal edge.** Repeated for every workspace. Rooms are the product's unit of meaning.
+
+## Layout
+
+- Full-viewport canvas. No page scroll.
+- Top status bar: wordmark, connection state, room count, three status pills. On mobile it wraps to two compact rows without overflow.
+- Bottom-left camera controls: `Fit all` plus a short interaction hint. On mobile the hint shrinks to one line.
+- Inspector: right-side glass panel on desktop (340px), bottom sheet on mobile (max 68dvh), dismissible. It is the only elevated surface.
+- A visually hidden agent list gives screen-reader and keyboard users access to every agent. The canvas is focusable and supports arrow pan, `+`/`-` zoom, `0` fit, `[`/`]` cycle agents.
+
+## Isometric engine contract
+
+`public/iso-engine.js` exposes exactly one global:
+
+```js
+window.IsoSpace = { create(canvas, options) }
+```
+
+`create` returns an engine object:
+
+```js
+engine.setState(workspaces)        // Workspace[] from server/types.ts
+engine.setSelectedAgent(idOrNull)  // draw selection ring
+engine.fitAll()                    // frame every room
+engine.focusAgent(agentId)         // center and zoom on one avatar
+engine.focusWorkspace(workspaceId) // center on one room
+engine.setReducedMotion(bool)      // disable non-essential motion
+engine.destroy()                   // remove listeners and stop rAF
+```
+
+`options`:
+
+```js
+{
+  onSelect: (hit) => void,
+  // hit = { type: "agent", agentId, workspaceId }
+  //     | { type: "room", workspaceId }
+  //     | null
+  onHover: (hit) => void, // same shape, may be omitted
+  reducedMotion: false
+}
+```
+
+The engine owns canvas sizing, device pixel ratio, camera pan/zoom, pointer and touch input, hit testing, all office drawing, and status animations. It must not fetch data or touch DOM outside its canvas.
+
+`public/app.js` owns WebSocket, HUD, inspector, copy command, connection states, keyboard shortcuts, and calls only the API above.
+
+## Copy rules
+
+- No em dash characters anywhere.
+- Plain, specific labels: `Copy command`, `Fit all`, `Reconnecting`, `Needs input`, `No agents on the floor`.
+- Empty state says what to do: `Start one with hc run opencode`, with the command shown in monospace.
+- No invented statistics, testimonials, or claims.
+
+## Acceptance checks
+
+- 4 rooms on screen at 1440x900 with readable labels; fit-all works on 390x844 mobile.
+- 60fps desktop, throttled to 15fps when `document.hidden`; no layout shift.
+- Working, blocked, idle, done, and error are visually distinct at a glance.
+- No horizontal overflow at 320px width; tap targets at least 44px.
+- All text meets WCAG AA against its actual background.
+- Focus visible on every control; Escape closes the inspector.
+- Total frontend assets under 100KB.
