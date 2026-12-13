@@ -2,6 +2,8 @@
 
 Status: design deliverable. This subagent did not modify any source file. Only this document was created.
 
+Final implementation note: the native rename dialog and the team inspector section were kept because the terser-built dashboard landed at 118,961 bytes raw and 35,060 bytes gzip, inside the 125,000 raw / 40,000 gzip budget. The flat task tag, overview room card, team-room naming, and 320px compact card rules from this document were implemented. Section 10 records the original budget reconciliation.
+
 The working tree changed during this pass. When the pass started, the dashboard was 99,715 bytes with no rename or team code. It now contains a rename dialog, a server alias API, OpenCode session teams, a team inspector, canvas task bubbles, and additional room interiors. The dashboard measured 117,537 bytes at 01:49 and 131,816 bytes at 01:54 while the tree was still being written. Section 0 records the baselines. Section 10 reconciles this spec with what is already built.
 
 ---

@@ -27,10 +27,19 @@ const COPY_FILES = [
   "public/app.js",
   "public/features/index.html",
   "public/features/features.css",
+  "src/iso-engine.js",
+  "src/app.js",
   "README.md",
   "DESIGN.md",
   "AGENTS.md",
   "QA.md",
+  "CHANGELOG.md",
+  "USAGE.md",
+  "docs/feature-contract.md",
+  "docs/design-subagent-rooms.md",
+  "docs/copy-subagent-rooms.md",
+  "docs/scene-art-direction.md",
+  "docs/design-review.md",
 ];
 
 const DASHBOARD_BUDGET = 125_000;

@@ -84,7 +84,7 @@ Rules:
 - A team room id is `team:<terminal id>`. It contains the lead and its
   descendants. The lead is removed from the workspace room. A workspace room
   with no remaining agents is omitted.
-- Team room name: `<lead display name> team`, truncated by the engine.
+- Team room name: `<workspace name> / <lead display name>`, truncated by the engine.
   `path` is the workspace path. `parentAgentId` is the lead id.
 - A team room archetype is always `war-room`.
 - Workspace archetype by name, case-insensitive: `api`, `backend`, `server`,
@@ -127,11 +127,11 @@ Rules:
 
 `setState(workspaces)` keeps its signature. The engine reads the new fields.
 
-- Draw a task bubble above every working or blocked agent, and above the
-  selected agent. At `z < 0.55` truncate to 18 characters on one line; at
-  `z >= 0.55` allow two lines and 34 characters per line. Never cover the
-  agent's head or the room sign.
-- At `z >= 1.1`, also draw the agent name under the bubble.
+- At overview (`z < 0.85`) draw one room card per room with name, counts, and
+  the top active task. Draw no agent tags except the selected or hovered one.
+- At floor (`0.85 <= z < 1.25`) and close (`z >= 1.25`) draw one flat task tag
+  per agent: status rail, display name, task. No tail, uppercase header, or
+  separate nameplate. Collision-managed; never cover the room card.
 - Team rooms use a war-room layout: one table, the lead at the head, subagents
   around it, a whiteboard with sticky notes, a coffee pot, and a pantry nook.
 - Workspace rooms use their archetype layout and keep a pantry corner where
@@ -149,6 +149,6 @@ archetypes. Keep four base workspaces and add subagents in `atlas-api` and
 
 ## Budget
 
-The dashboard total may grow to at most 125,000 bytes raw. Update
+The dashboard total may grow to at most 125,000 bytes raw and 40,000 bytes gzip. Update
 `scripts/check-assets.mjs`, README, AGENTS.md, and DESIGN.md in the same
 change. The features page stays JavaScript-free.

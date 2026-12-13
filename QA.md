@@ -3,6 +3,8 @@
 Date: 2026-12-13
 Environment: Ubuntu VPS `529`, Node 22.22.1, hc 0.1.23, Chromium 1259 via Playwright 1.66.
 
+This file records the v1.0.0 floor. The current task, team, rename, and scene work is covered in [`docs/qa-features.md`](docs/qa-features.md).
+
 ## Evidence summary
 
 | Area | Result |

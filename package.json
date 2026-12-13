@@ -1,6 +1,6 @@
 {
   "name": "herdr-iso-space",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "A 2.5D isometric virtual office for live Herdr Core (hc) agents.",
