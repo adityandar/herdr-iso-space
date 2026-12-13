@@ -9,9 +9,18 @@ import type {
   AgentStatus,
   HcStatus,
   HcTerminal,
+  RoomArchetype,
   ServerInfo,
   Workspace,
 } from "./types.js";
+import { AliasStore } from "./aliases.js";
+import {
+  MAX_SESSIONS_PER_TEAM,
+  OpenCodeSessionObserver,
+  compareSessions,
+  type ObservedSession,
+  type SessionTeam,
+} from "./opencode-sessions.js";
 
 export interface AdapterSnapshot {
   server: ServerInfo;
@@ -69,6 +78,26 @@ interface MockAgent {
   turn: number;
   progress: number | null;
   dueAt: number | null;
+  rootSessionId?: string | null;
+}
+
+interface MockSubagent {
+  id: string;
+  leadId: string;
+  parentId: string;
+  depth: number;
+  slug: string;
+  agent: string;
+  title: string;
+  status: AgentStatus;
+  updatedMs: number;
+  dueAt: number | null;
+}
+
+interface TeamSummary {
+  root: string;
+  sessions: ObservedSession[];
+  total: number;
 }
 
 type SourceState =
@@ -111,6 +140,8 @@ const STATUS_ORDER: Record<AgentStatus, number> = {
   error: 3,
   idle: 4,
 };
+
+const TASK_KINDS = new Set(["permission", "question", "auth"]);
 
 const EVENT_IDLE_TIMEOUT_MS = 25_000;
 const FIRST_SNAPSHOT_TIMEOUT_MS = 4_000;
@@ -305,12 +336,17 @@ function workspaceNameFor(
   return agentName;
 }
 
-function toAgent(terminal: InternalTerminal, now: number): Agent {
+function toAgent(
+  terminal: InternalTerminal,
+  now: number,
+  aliasOf: (agentId: string) => string | null,
+): Agent {
   const { machine, suffix } = addressParts(terminal.address);
   const program = programFor(terminal, terminal);
   const role = roleFor(program);
   const rawName = nonEmpty(terminal.name);
-  const name = rawName ?? `${slug(program)}-${suffix}`;
+  const originalName = rawName ?? `${slug(program)}-${suffix}`;
+  const alias = aliasOf(terminal.address);
   const status = terminal.status ?? null;
   const statusTitle = nonEmpty(status?.title);
   const statusMessage = nonEmpty(status?.msg);
@@ -325,9 +361,10 @@ function toAgent(terminal: InternalTerminal, now: number): Agent {
     typeof terminal.turn === "number" && Number.isFinite(terminal.turn)
       ? Math.max(0, Math.trunc(terminal.turn))
       : 0;
+  const taskKind = nonEmpty(status?.kind);
   return {
     id: terminal.address,
-    name,
+    name: alias ?? originalName,
     role,
     status: toAgentStatus(status?.state),
     currentTask: statusTitle ?? statusMessage ?? title ?? "No active task",
@@ -337,7 +374,124 @@ function toAgent(terminal: InternalTerminal, now: number): Agent {
     turn,
     progress: toProgress(status?.progress),
     machine,
+    taskDetail: statusMessage,
+    taskKind: taskKind && TASK_KINDS.has(taskKind) ? taskKind : null,
+    parentId: null,
+    depth: 0,
+    sessionId: null,
+    isSubagent: false,
+    isLead: false,
+    subagentCount: 0,
+    updatedMs: lastActiveMs,
+    alias,
+    originalName,
   };
+}
+
+function subagentDisplayName(session: ObservedSession): string {
+  const fromSlug = nonEmpty(session.slug);
+  if (fromSlug) return titleCase(fromSlug);
+  const fromAgent = nonEmpty(session.agent);
+  if (fromAgent) return titleCase(fromAgent);
+  const tail = session.id.slice(-4) || "0000";
+  return `Subagent ${tail}`;
+}
+
+function subagentRole(session: ObservedSession): string {
+  const agent = nonEmpty(session.agent);
+  return agent ? titleCase(agent) : "Subagent";
+}
+
+function toSubagent(
+  session: ObservedSession,
+  lead: Agent,
+  rootSessionId: string,
+  now: number,
+  aliasOf: (agentId: string) => string | null,
+): Agent {
+  const originalName = subagentDisplayName(session);
+  const alias = aliasOf(session.id);
+  const updatedMs = session.updatedMs || now;
+  return {
+    id: session.id,
+    name: alias ?? originalName,
+    role: subagentRole(session),
+    status: session.status,
+    currentTask: nonEmpty(session.title) ?? "No active task",
+    attachCommand: lead.attachCommand,
+    lastActive: relativeAge(updatedMs, now),
+    lastActiveMs: updatedMs,
+    turn: 0,
+    progress: null,
+    machine: lead.machine,
+    taskDetail: null,
+    taskKind: null,
+    parentId: session.parentId === rootSessionId ? lead.id : session.parentId,
+    depth: session.depth,
+    sessionId: session.id,
+    isSubagent: true,
+    isLead: false,
+    subagentCount: 0,
+    updatedMs,
+    alias,
+    originalName,
+  };
+}
+
+/** Session ids an hc terminal record points at. hc uses the id as the key. */
+function sessionIdsFor(terminal: InternalTerminal): string[] {
+  const records = terminal.records;
+  if (!isRecord(records)) return [];
+  const ids: string[] = [];
+  for (const key of Object.keys(records)) {
+    if (key.length === 0 || key.length > 128) continue;
+    ids.push(key);
+  }
+  return ids.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Merge the visible sessions of every root a terminal reports. */
+function teamSummaryFor(
+  roots: string[],
+  teams: Map<string, SessionTeam>,
+): TeamSummary | null {
+  const seen = new Set<string>();
+  const sessions: ObservedSession[] = [];
+  let root: string | null = null;
+  let total = 0;
+  for (const id of roots) {
+    const team = teams.get(id);
+    if (!team) continue;
+    if (root === null) root = team.rootSessionId;
+    total += team.visibleCount;
+    for (const session of team.sessions) {
+      if (seen.has(session.id)) continue;
+      seen.add(session.id);
+      sessions.push(session);
+    }
+  }
+  if (root === null || sessions.length === 0) return null;
+  sessions.sort(compareSessions);
+  return {
+    root,
+    sessions: sessions.slice(0, MAX_SESSIONS_PER_TEAM),
+    total: Math.max(total, sessions.length),
+  };
+}
+
+const ARCHETYPE_RULES: Array<[RoomArchetype, string[]]> = [
+  ["lab", ["api", "backend", "server", "infra", "worker", "service"]],
+  ["studio", ["ui", "web", "front", "design", "studio", "app"]],
+  ["library", ["notes", "docs", "research", "writing", "wiki"]],
+];
+
+/** Contract rule: pick the interior from the room name, office as fallback. */
+function archetypeFor(name: string): RoomArchetype {
+  const lower = name.toLowerCase();
+  for (const [archetype, keywords] of ARCHETYPE_RULES) {
+    if (keywords.some((keyword) => lower.includes(keyword))) return archetype;
+  }
+  return "office";
 }
 
 function sortAgents(agents: Agent[]): Agent[] {
@@ -350,29 +504,78 @@ function sortAgents(agents: Agent[]): Agent[] {
   });
 }
 
-function normalize(terminals: Iterable<HcTerminal>, now: number): Workspace[] {
+function normalize(
+  terminals: Iterable<HcTerminal>,
+  now: number,
+  teams: Map<string, SessionTeam>,
+  aliasOf: (agentId: string) => string | null,
+): Workspace[] {
   const groups = new Map<string, TerminalGroup>();
+  const teamRooms: Workspace[] = [];
+
   for (const raw of terminals) {
     const terminal = raw as InternalTerminal;
     if (!shouldInclude(terminal)) continue;
-    const agent = toAgent(terminal, now);
+
+    const agent = toAgent(terminal, now, aliasOf);
     const terminalPath = nonEmpty(terminal.foreground?.cwd) ?? nonEmpty(terminal.cwd) ?? "";
     const space = nonEmpty(terminal.labels?.["herdr.space"]);
-    const displayName = workspaceNameFor(terminal, terminalPath, agent.name);
-    const id = space ?? `ws-${slug(displayName)}`;
+    const displayName = workspaceNameFor(terminal, terminalPath, agent.originalName);
+    const workspaceId = space ?? `ws-${slug(displayName)}`;
+    const roots = sessionIdsFor(terminal);
+    const summary = teamSummaryFor(roots, teams);
 
-    let group = groups.get(id);
-    if (!group) {
-      group = { id, name: displayName, agents: [], paths: new Map() };
-      groups.set(id, group);
+    if (summary) {
+      const lead: Agent = {
+        ...agent,
+        sessionId: summary.root,
+        isLead: true,
+        subagentCount: summary.total,
+      };
+      const agents: Agent[] = [lead];
+      for (const session of summary.sessions) {
+        agents.push(toSubagent(session, lead, summary.root, now, aliasOf));
+      }
+      const teamName =
+        displayName && displayName !== lead.name
+          ? `${displayName} / ${lead.name}`
+          : `${lead.name} team`;
+      agents.sort((a, b) => {
+        if (a.isLead !== b.isLead) return a.isLead ? -1 : 1;
+        if (a.depth !== b.depth) return a.depth - b.depth;
+        return (
+          STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+          a.originalName.localeCompare(b.originalName, "en") ||
+          a.id.localeCompare(b.id, "en")
+        );
+      });
+      teamRooms.push({
+        id: `team:${terminal.address}`,
+        name: teamName,
+        path: terminalPath || "/",
+        kind: "team",
+        archetype: "war-room",
+        parentAgentId: terminal.address,
+        agents,
+      });
+      continue;
     }
-    group.agents.push(agent);
+
+    let group = groups.get(workspaceId);
+    if (!group) {
+      group = { id: workspaceId, name: displayName, agents: [], paths: new Map() };
+      groups.set(workspaceId, group);
+    }
+    group.agents.push({
+      ...agent,
+      sessionId: roots[0] ?? null,
+    });
     if (terminalPath) {
       group.paths.set(terminalPath, (group.paths.get(terminalPath) ?? 0) + 1);
     }
   }
 
-  const workspaces: Workspace[] = [];
+  const workspaces: Workspace[] = [...teamRooms];
   for (const group of groups.values()) {
     if (group.agents.length === 0) continue;
     let bestPath = "";
@@ -387,6 +590,9 @@ function normalize(terminals: Iterable<HcTerminal>, now: number): Workspace[] {
       id: group.id,
       name: group.name,
       path: bestPath || "/",
+      kind: "workspace",
+      archetype: archetypeFor(group.name),
+      parentAgentId: null,
       agents: sortAgents(group.agents),
     });
   }
@@ -403,6 +609,9 @@ function fingerprintWorkspaces(workspaces: Workspace[]): string {
       id: workspace.id,
       name: workspace.name,
       path: workspace.path,
+      kind: workspace.kind,
+      archetype: workspace.archetype,
+      parentAgentId: workspace.parentAgentId,
       agents: workspace.agents.map((agent) => ({
         id: agent.id,
         name: agent.name,
@@ -414,6 +623,17 @@ function fingerprintWorkspaces(workspaces: Workspace[]): string {
         turn: agent.turn,
         progress: agent.progress,
         machine: agent.machine,
+        taskDetail: agent.taskDetail,
+        taskKind: agent.taskKind,
+        parentId: agent.parentId,
+        depth: agent.depth,
+        sessionId: agent.sessionId,
+        isSubagent: agent.isSubagent,
+        isLead: agent.isLead,
+        subagentCount: agent.subagentCount,
+        updatedMs: agent.updatedMs,
+        alias: agent.alias,
+        originalName: agent.originalName,
       })),
     })),
   );
@@ -487,8 +707,8 @@ function cachedStatusState(terminal: InternalTerminal | undefined): string | nul
 const MOCK_WORKSPACES: MockWorkspace[] = [
   {
     id: "ws-atlas-api",
-    name: "atlas-api",
-    path: "/home/dev/projects/atlas-api",
+    name: "atlas-ops",
+    path: "/home/dev/projects/atlas-ops",
   },
   {
     id: "ws-nightshift-ui",
@@ -555,6 +775,7 @@ function createMockAgents(now: number): MockAgent[] {
       turn: 4,
       progress: 42,
       dueAt: null,
+      rootSessionId: "ses_mock_atlas_root",
     },
     {
       id: "m2",
@@ -659,9 +880,83 @@ function createMockAgents(now: number): MockAgent[] {
       turn: 1,
       progress: null,
       dueAt: null,
+      rootSessionId: "ses_mock_research_root",
     },
   ];
 }
+
+function createMockSubagents(now: number): MockSubagent[] {
+  return [
+    {
+      id: "ses_mock_atlas_busy",
+      leadId: "m1",
+      parentId: "ses_mock_atlas_root",
+      depth: 1,
+      slug: "calm-island",
+      agent: "general",
+      title: "Trace webhook retries",
+      status: "working",
+      updatedMs: now - 4_000,
+      dueAt: null,
+    },
+    {
+      id: "ses_mock_atlas_done",
+      leadId: "m1",
+      parentId: "ses_mock_atlas_root",
+      depth: 1,
+      slug: "tidy-garden",
+      agent: "build",
+      title: "Update OpenAPI schema",
+      status: "done",
+      updatedMs: now - 2_000,
+      dueAt: now + 10_000,
+    },
+    {
+      id: "ses_mock_atlas_nested",
+      leadId: "m1",
+      parentId: "ses_mock_atlas_busy",
+      depth: 2,
+      slug: "clever-knight",
+      agent: "explore",
+      title: "Compare retry strategies",
+      status: "working",
+      updatedMs: now - 3_000,
+      dueAt: null,
+    },
+    {
+      id: "ses_mock_research_busy",
+      leadId: "m9",
+      parentId: "ses_mock_research_root",
+      depth: 1,
+      slug: "swift-harbor",
+      agent: "general",
+      title: "Draft retrieval eval notes",
+      status: "working",
+      updatedMs: now - 6_000,
+      dueAt: null,
+    },
+    {
+      id: "ses_mock_research_done",
+      leadId: "m9",
+      parentId: "ses_mock_research_root",
+      depth: 1,
+      slug: "quiet-forest",
+      agent: "explore",
+      title: "Summarize indexing papers",
+      status: "done",
+      updatedMs: now - 1_000,
+      dueAt: now + 9_000,
+    },
+  ];
+}
+
+const MOCK_SLUGS = [
+  "brave-meadow",
+  "silent-harbor",
+  "lucky-forest",
+  "gentle-river",
+  "rapid-pixel",
+];
 
 export class HerdrAdapter {
   private readonly options: HerdrAdapterOptions;
@@ -669,6 +964,9 @@ export class HerdrAdapter {
   private readonly processStartedAt = Date.now();
   private readonly terminals = new Map<string, InternalTerminal>();
   private readonly mockAgents: MockAgent[];
+  private readonly mockSubagents: MockSubagent[];
+  private readonly aliases: AliasStore;
+  private readonly sessionObserver: OpenCodeSessionObserver | null;
 
   private stopped = true;
   private hasSnapshot = false;
@@ -681,6 +979,7 @@ export class HerdrAdapter {
   private respawnAttempts = 0;
   private pollInFlight = false;
   private serverStatusInFlight = false;
+  private sessionRefreshInFlight = false;
   private pollErrorLogged = false;
   private serverStatusErrorLogged = false;
   private missingLogged = false;
@@ -688,6 +987,9 @@ export class HerdrAdapter {
   private coreStartedAt = this.processStartedAt;
   private version = "unknown";
   private core = "unknown";
+  private sessionTeams = new Map<string, SessionTeam>();
+  private lastSessionFingerprint = "";
+  private lastWorkspaces: Workspace[] = [];
 
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -699,12 +1001,19 @@ export class HerdrAdapter {
   private firstSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
   private firstSnapshotResolve: (() => void) | null = null;
   private lastFingerprint = "";
+  private mockSubagentSeq = 0;
+  private mockSpawnAt = 0;
 
   constructor(options: HerdrAdapterOptions) {
     this.options = options;
     this.pollMs = Math.max(250, options.pollMs ?? DEFAULT_POLL_MS);
     const now = Date.now();
     this.mockAgents = options.mock ? createMockAgents(now) : [];
+    this.mockSubagents = options.mock ? createMockSubagents(now) : [];
+    this.aliases = new AliasStore({ onLog: (message) => this.log(message) });
+    this.sessionObserver = options.mock
+      ? null
+      : new OpenCodeSessionObserver({ onLog: (message) => this.log(message) });
     if (options.mock) {
       this.version = "mock";
       this.core = "local-sim";
@@ -717,7 +1026,7 @@ export class HerdrAdapter {
     this.sourceState = "starting";
 
     if (this.options.mock) {
-      this.log("mock simulator: 4 workspaces, 9 agents");
+      this.log("mock simulator: 4 workspaces, 2 teams, 5 subagents");
       this.emitSnapshot(true);
       this.startMockLoop();
       return;
@@ -789,6 +1098,7 @@ export class HerdrAdapter {
     if (child) {
       await this.terminateChild(child);
     }
+    this.sessionObserver?.close();
   }
 
   getServerInfo(): ServerInfo {
@@ -1086,6 +1396,9 @@ export class HerdrAdapter {
     }
     this.logSource("connected", `hc events: connected (${live} live terminals)`);
     this.emitSnapshot(true);
+    void this.refreshSessions().then((changed) => {
+      if (changed) this.scheduleEmit();
+    });
 
     if (this.firstSnapshotTimer) {
       clearTimeout(this.firstSnapshotTimer);
@@ -1183,10 +1496,14 @@ export class HerdrAdapter {
     if (this.stopped) return;
     const now = Date.now();
     const values = this.options.mock ? this.mockTerminals() : this.terminals.values();
-    const workspaces = cloneWorkspaces(normalize(values, now));
+    const teams = this.options.mock ? this.mockTeams() : this.sessionTeams;
+    const workspaces = cloneWorkspaces(
+      normalize(values, now, teams, (agentId) => this.aliases.get(agentId)),
+    );
     const fingerprint = fingerprintWorkspaces(workspaces);
     if (!force && this.options.mock && fingerprint === this.lastFingerprint) return;
     this.lastFingerprint = fingerprint;
+    this.lastWorkspaces = workspaces;
     const snapshot: AdapterSnapshot = {
       server: this.getServerInfo(),
       workspaces,
@@ -1196,6 +1513,52 @@ export class HerdrAdapter {
     } catch (error) {
       this.log(`snapshot callback failed: ${errorMessage(error)}`);
     }
+  }
+
+  /** True when the id belongs to an agent in the latest snapshot. */
+  isAgentVisible(agentId: string): boolean {
+    for (const workspace of this.lastWorkspaces) {
+      for (const agent of workspace.agents) {
+        if (agent.id === agentId) return true;
+      }
+    }
+    return false;
+  }
+
+  getAlias(agentId: string): string | null {
+    return this.aliases.get(agentId);
+  }
+
+  /** Case-insensitive display-name collision check for the rename API. */
+  isNameTaken(name: string, exceptId: string): boolean {
+    const key = name.trim().toLocaleLowerCase("en");
+    if (!key) return false;
+    for (const workspace of this.lastWorkspaces) {
+      for (const agent of workspace.agents) {
+        if (agent.id === exceptId) continue;
+        if (agent.name.trim().toLocaleLowerCase("en") === key) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Store or clear an alias and emit a fresh snapshot. Refuses ids that are
+   * not part of the current floor so the HTTP layer can answer 404.
+   */
+  setAlias(
+    agentId: string,
+    alias: string | null,
+  ): { ok: true; alias: string | null } | { ok: false } {
+    if (!this.isAgentVisible(agentId)) return { ok: false };
+    const stored = this.aliases.set(agentId, alias);
+    this.emitSnapshot(true);
+    return { ok: true, alias: stored };
+  }
+
+  /** Alias file path, useful for logs and tests. */
+  get aliasFile(): string {
+    return this.aliases.filePath;
   }
 
   private async refreshServerStatus(binary: string): Promise<void> {
@@ -1294,7 +1657,8 @@ export class HerdrAdapter {
       }
 
       this.pollErrorLogged = false;
-      if (changed.size > 0 || removed) this.scheduleEmit();
+      const sessionsChanged = await this.refreshSessions();
+      if (changed.size > 0 || removed || sessionsChanged) this.scheduleEmit();
     } catch (error) {
       if (!this.pollErrorLogged) {
         this.pollErrorLogged = true;
@@ -1302,6 +1666,50 @@ export class HerdrAdapter {
       }
     } finally {
       this.pollInFlight = false;
+    }
+  }
+
+  /** Refresh team sessions, returning true when the visible set changed. */
+  private async refreshSessions(): Promise<boolean> {
+    const observer = this.sessionObserver;
+    if (!observer || this.options.mock || this.stopped) return false;
+    if (this.sessionRefreshInFlight) return false;
+    this.sessionRefreshInFlight = true;
+    try {
+      const roots = new Set<string>();
+      for (const terminal of this.terminals.values()) {
+        for (const root of sessionIdsFor(terminal)) roots.add(root);
+      }
+      const teams =
+        roots.size > 0 ? await observer.observe(roots) : new Map<string, SessionTeam>();
+      if (this.stopped) return false;
+      const fingerprint = JSON.stringify(
+        [...teams.entries()]
+          .sort(([a], [b]) => a.localeCompare(b, "en"))
+          .map(([root, team]) => [
+            root,
+            team.visibleCount,
+            team.sessions.map((session) => [
+              session.id,
+              session.depth,
+              session.status,
+              session.updatedMs,
+              session.parentId,
+              session.title,
+              session.agent,
+              session.slug,
+            ]),
+          ]),
+      );
+      if (fingerprint === this.lastSessionFingerprint) return false;
+      this.lastSessionFingerprint = fingerprint;
+      this.sessionTeams = teams;
+      return true;
+    } catch (error) {
+      this.log(`opencode sessions: refresh failed: ${errorMessage(error)}`);
+      return false;
+    } finally {
+      this.sessionRefreshInFlight = false;
     }
   }
 
@@ -1399,7 +1807,90 @@ export class HerdrAdapter {
       }
     }
 
+    changed = this.mockSubagentStep(now) || changed;
     if (changed) this.emitSnapshot();
+  }
+
+  /** Move mock subagents through working, done, hold, and removal. */
+  private mockSubagentStep(now: number): boolean {
+    let changed = false;
+    for (let index = this.mockSubagents.length - 1; index >= 0; index -= 1) {
+      const sub = this.mockSubagents[index];
+      if (!sub) continue;
+      if (sub.dueAt !== null && sub.dueAt <= now) {
+        this.mockSubagents.splice(index, 1);
+        this.mockSpawnAt = now + 6_000;
+        changed = true;
+        continue;
+      }
+      if (sub.status !== "working" || Math.random() >= 0.16) continue;
+      sub.status = Math.random() < 0.82 ? "done" : "error";
+      sub.updatedMs = now;
+      sub.dueAt = now + MOCK_DONE_HOLD_MS;
+      changed = true;
+    }
+
+    const workingLeads = new Set(
+      this.mockSubagents
+        .filter((sub) => sub.status === "working")
+        .map((sub) => sub.leadId),
+    );
+    if (this.mockSubagents.length < 8 && now >= this.mockSpawnAt) {
+      const lead = this.mockAgents.find(
+        (agent) => Boolean(agent.rootSessionId) && !workingLeads.has(agent.id),
+      );
+      if (lead?.rootSessionId) {
+        this.mockSpawnAt = now + 8_000;
+        this.mockSubagentSeq += 1;
+        const slug =
+          MOCK_SLUGS[this.mockSubagentSeq % MOCK_SLUGS.length] ?? "quiet-meadow";
+        const parent = this.mockSubagents.find(
+          (sub) => sub.leadId === lead.id && sub.depth === 1,
+        );
+        const depth = parent ? 2 : 1;
+        this.mockSubagents.push({
+          id: `ses_mock_spawn_${this.mockSubagentSeq}`,
+          leadId: lead.id,
+          parentId: parent?.id ?? lead.rootSessionId,
+          depth,
+          slug,
+          agent: depth === 2 ? "explore" : "general",
+          title: MOCK_TASKS[lead.workspaceId]?.[0] ?? "Work in progress",
+          status: "working",
+          updatedMs: now,
+          dueAt: null,
+        });
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  private mockTeams(): Map<string, SessionTeam> {
+    const teams = new Map<string, SessionTeam>();
+    for (const lead of this.mockAgents) {
+      const root = lead.rootSessionId;
+      if (!root) continue;
+      const children = this.mockSubagents.filter((sub) => sub.leadId === lead.id);
+      if (children.length === 0) continue;
+      const sessions: ObservedSession[] = children.map((sub) => ({
+        id: sub.id,
+        parentId: sub.parentId,
+        depth: sub.depth,
+        title: sub.title,
+        agent: sub.agent,
+        slug: sub.slug,
+        status: sub.status,
+        updatedMs: sub.updatedMs,
+      }));
+      sessions.sort(compareSessions);
+      teams.set(root, {
+        rootSessionId: root,
+        sessions: sessions.slice(0, MAX_SESSIONS_PER_TEAM),
+        visibleCount: children.length,
+      });
+    }
+    return teams;
   }
 
   private mockTask(agent: MockAgent, now: number): string {
@@ -1439,6 +1930,15 @@ export class HerdrAdapter {
         status_ms: agent.statusMs,
         turn: agent.turn,
         created_ms: this.processStartedAt,
+        records: agent.rootSessionId
+          ? {
+              [agent.rootSessionId]: {
+                app: agent.program,
+                state: agent.status,
+                title: agent.task,
+              },
+            }
+          : undefined,
       };
     });
   }

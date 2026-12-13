@@ -11,14 +11,18 @@
     "url": "git+ssh://git@github.com/adityandar/herdr-iso-space.git"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "check": "tsc -p tsconfig.json --noEmit",
+    "build:engine": "node scripts/build-engine.mjs",
+    "build:app": "node scripts/build-app.mjs",
+    "build": "npm run build:engine && npm run build:app && tsc -p tsconfig.json",
+    "check:js": "node --check src/iso-engine.js && node --check src/app.js",
+    "check": "npm run check:js && tsc -p tsconfig.json --noEmit",
     "check:assets": "node scripts/check-assets.mjs",
-    "verify": "npm run check && npm run build && npm run check:assets",
+    "verify": "npm run build && npm run check && npm run check:assets && npm test",
     "prestart": "npm run build",
     "start": "node dist/index.js",
     "dev": "tsx watch server/index.ts",
     "mock": "npm start -- --mock",
+    "test": "node --import tsx --test test/*.test.ts",
     "test:ws": "node scripts/test-ws.mjs"
   },
   "dependencies": {
@@ -27,6 +31,7 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/ws": "^8.5.13",
+    "terser": "^5.44.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   },

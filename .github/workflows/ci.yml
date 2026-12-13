@@ -43,6 +43,9 @@ jobs:
       - name: Asset and copy budget
         run: npm run check:assets
 
+      - name: Unit tests
+        run: npm test
+
       - name: Mock WebSocket smoke test
         run: |
           node dist/index.js --mock --host 127.0.0.1 --port 7420 > /tmp/herdr-space.log 2>&1 &

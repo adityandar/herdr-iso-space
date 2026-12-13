@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 
 import { HerdrAdapter } from "./herdr-adapter.js";
+import { isValidAgentId, validateAlias } from "./aliases.js";
 import type {
   Heartbeat,
   ServerInfo,
@@ -19,6 +20,7 @@ const DEFAULT_PORT = 7420;
 const PUBLIC_DIR = fileURLToPath(new URL("../public/", import.meta.url));
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const PING_INTERVAL_MS = 30_000;
+const RENAME_BODY_LIMIT = 4 * 1024;
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -156,6 +158,7 @@ function sendJson(
   response: ServerResponse,
   status: number,
   payload: unknown,
+  extraHeaders: Record<string, string> = {},
 ): void {
   const body = JSON.stringify(payload);
   response.writeHead(status, {
@@ -163,8 +166,76 @@ function sendJson(
     "Content-Length": String(Buffer.byteLength(body)),
     "Cache-Control": "no-store",
     ...SECURITY_HEADERS,
+    ...extraHeaders,
   });
   response.end(body);
+}
+
+function mediaType(header: string | undefined): string {
+  if (!header) return "";
+  return header.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
+/** Same-origin guard for state-changing requests. */
+function isSameOrigin(request: IncomingMessage): boolean {
+  const site = request.headers["sec-fetch-site"];
+  if (typeof site === "string" && site.trim().toLowerCase() === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.origin;
+  if (typeof origin !== "string" || origin.length === 0) return true;
+  const host = request.headers.host;
+  if (typeof host !== "string" || host.length === 0) return false;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    return false;
+  }
+  return originHost.toLowerCase() === host.toLowerCase();
+}
+
+type BodyResult =
+  | { ok: true; text: string }
+  | { ok: false; reason: "too_large" | "aborted" };
+
+/** Read a small request body, tolerating aborts and oversized payloads. */
+function readRequestBody(request: IncomingMessage, limit: number): Promise<BodyResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let size = 0;
+    const chunks: Buffer[] = [];
+
+    const finish = (result: BodyResult): void => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    request.on("data", (chunk: Buffer | string) => {
+      if (settled) return;
+      const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+      size += buffer.length;
+      if (size > limit) {
+        chunks.length = 0;
+        request.resume();
+        finish({ ok: false, reason: "too_large" });
+        return;
+      }
+      chunks.push(buffer);
+    });
+    request.on("end", () => {
+      finish({ ok: true, text: Buffer.concat(chunks).toString("utf8") });
+    });
+    request.on("aborted", () => finish({ ok: false, reason: "aborted" }));
+    request.on("error", () => finish({ ok: false, reason: "aborted" }));
+
+    const declared = Number(request.headers["content-length"]);
+    if (Number.isFinite(declared) && declared > limit) {
+      request.resume();
+      finish({ ok: false, reason: "too_large" });
+    }
+  });
 }
 
 async function servePublicFile(
@@ -305,11 +376,6 @@ async function main(): Promise<void> {
     response: ServerResponse,
   ): Promise<void> {
     const method = request.method ?? "GET";
-    if (method !== "GET" && method !== "HEAD") {
-      sendText(response, 405, "Method not allowed", { Allow: "GET, HEAD" });
-      return;
-    }
-    const headOnly = method === "HEAD";
 
     let pathname: string;
     try {
@@ -318,6 +384,17 @@ async function main(): Promise<void> {
       sendText(response, 400, "Bad request");
       return;
     }
+
+    if (pathname === "/api/rename") {
+      await handleRename(request, response, method);
+      return;
+    }
+
+    if (method !== "GET" && method !== "HEAD") {
+      sendText(response, 405, "Method not allowed", { Allow: "GET, HEAD" });
+      return;
+    }
+    const headOnly = method === "HEAD";
 
     if (pathname === "/health") {
       const info = adapter.getServerInfo();
@@ -370,6 +447,83 @@ async function main(): Promise<void> {
           ? "/features/index.html"
           : decoded;
     await servePublicFile(response, lookup, headOnly);
+  }
+
+  /** POST /api/rename: validate, persist, then let the adapter broadcast. */
+  async function handleRename(
+    request: IncomingMessage,
+    response: ServerResponse,
+    method: string,
+  ): Promise<void> {
+    if (method !== "POST") {
+      sendJson(
+        response,
+        405,
+        { ok: false, error: "method_not_allowed" },
+        { Allow: "POST" },
+      );
+      return;
+    }
+    if (!isSameOrigin(request)) {
+      sendJson(response, 403, { ok: false, error: "cross_origin" });
+      return;
+    }
+    if (mediaType(request.headers["content-type"]) !== "application/json") {
+      sendJson(response, 415, { ok: false, error: "unsupported_media_type" });
+      return;
+    }
+
+    const body = await readRequestBody(request, RENAME_BODY_LIMIT);
+    if (!body.ok) {
+      sendJson(response, 400, {
+        ok: false,
+        error: body.reason === "too_large" ? "body_too_large" : "invalid_body",
+      });
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body.text) as unknown;
+    } catch {
+      sendJson(response, 400, { ok: false, error: "invalid_json" });
+      return;
+    }
+    if (!isRecord(parsed)) {
+      sendJson(response, 400, { ok: false, error: "invalid_body" });
+      return;
+    }
+
+    const rawAgentId = parsed["agentId"];
+    const agentId = typeof rawAgentId === "string" ? rawAgentId.trim() : "";
+    if (!isValidAgentId(agentId)) {
+      sendJson(response, 400, { ok: false, error: "invalid_agent_id" });
+      return;
+    }
+    if (!("name" in parsed)) {
+      sendJson(response, 400, { ok: false, error: "invalid_name" });
+      return;
+    }
+    const validation = validateAlias(parsed["name"]);
+    if (!validation.ok) {
+      sendJson(response, 400, { ok: false, error: "invalid_name" });
+      return;
+    }
+    if (!adapter.isAgentVisible(agentId)) {
+      sendJson(response, 404, { ok: false, error: "unknown_agent", agentId });
+      return;
+    }
+    if (validation.alias !== null && adapter.isNameTaken(validation.alias, agentId)) {
+      sendJson(response, 409, { ok: false, error: "name_taken", agentId });
+      return;
+    }
+
+    const result = adapter.setAlias(agentId, validation.alias);
+    if (!result.ok) {
+      sendJson(response, 404, { ok: false, error: "unknown_agent", agentId });
+      return;
+    }
+    sendJson(response, 200, { ok: true, agentId, alias: result.alias });
   }
 
   const wss = new WebSocketServer({
@@ -471,7 +625,7 @@ async function main(): Promise<void> {
     );
     console.log(
       info.mode === "mock"
-        ? "source: mock simulator (4 workspaces, 9 agents)"
+        ? "source: mock simulator (4 workspaces, 2 teams)"
         : "source: hc events (live)",
     );
   });

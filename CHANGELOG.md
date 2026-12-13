@@ -8,8 +8,22 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Task visibility on the floor: room cards show the top active task at overview,
+  and flat collision-managed agent tags show display name and task when zoomed
+  in. No invented tasks for idle agents.
+- OpenCode subagent teams. A lead with live descendants moves into a
+  `<workspace> / <lead>` war room, with subagents seated around the table. The
+  room dissolves when the team finishes.
+- Persistent display-name aliases with `POST /api/rename`, duplicate-name
+  rejection, a native rename dialog, a mobile bottom sheet, reset, and focus
+  restore.
+- Five room interiors: office, lab, studio, library, and war room, with walls,
+  pantry, meeting nook, shelves, racks, rugs, doors, and readable props.
+- `src/iso-engine.js` and `src/app.js` as readable sources, with terser builds
+  into `public/`.
+- Unit tests for alias persistence and OpenCode session mapping.
 - Continuous integration on Node 20 and 22: typecheck, build, asset budget,
-  copy rules, and a mock WebSocket smoke test.
+  copy rules, unit tests, and a mock WebSocket smoke test.
 - `scripts/check-assets.mjs` to enforce the dashboard byte budget and ban em
   dashes in user-facing copy and docs.
 - Weekly Dependabot updates for npm and GitHub Actions.
@@ -17,6 +31,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Dashboard byte budget is 125,000 raw bytes. The engine and client are
+  generated from `src/` and minified, so the readable sources do not count.
 - README now carries CI, runtime, and dependency badges, and the simulator
   screenshot is visible on the project page.
 

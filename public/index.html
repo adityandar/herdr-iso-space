@@ -22,11 +22,12 @@
     <div id="server-meta" class="server-meta mono" hidden></div>
 
     <div class="topbar-stats">
-      <p class="stat">
+      <p id="stat-rooms-wrap" class="stat">
         <span class="stat-label">Rooms</span>
         <span id="stat-rooms" class="mono">0</span>
+        <span id="stat-teams" class="stat-teams mono" hidden></span>
       </p>
-      <ul class="pills" aria-label="Agent status">
+      <ul class="pills" aria-label="Agent status, subagents included">
         <li class="pill" data-status="working">
           <span class="dot" aria-hidden="true"></span>
           <span class="pill-label">Working</span>
@@ -64,7 +65,7 @@
 
     <div class="inspector-head">
       <div class="ws-context">
-        <p class="eyebrow">Workspace</p>
+        <p id="inspector-ws-kind" class="eyebrow">Workspace</p>
         <h2 id="inspector-ws-name" class="ws-name">Workspace</h2>
         <p id="inspector-ws-path" class="ws-path mono">/</p>
       </div>
@@ -75,7 +76,10 @@
 
     <div class="inspector-body">
       <div class="agent-head">
-        <h2 id="inspector-agent" class="agent-name">Agent</h2>
+        <div class="agent-name-row">
+          <h2 id="inspector-agent" class="agent-name">Agent</h2>
+          <button id="rename-btn" class="text-btn" type="button" aria-keyshortcuts="R" disabled>Rename</button>
+        </div>
         <span id="inspector-status" class="status-badge" data-status="idle">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="inspector-status-label">Idle</span>
@@ -92,7 +96,25 @@
         </span>
       </p>
 
-      <p id="inspector-task" class="task">No task reported.</p>
+      <section id="now" class="now" data-status="idle" aria-labelledby="now-title">
+        <div class="now-head">
+          <h3 id="now-title" class="now-title">Now</h3>
+          <span id="inspector-kind" class="kind-tag" hidden></span>
+          <span id="inspector-task-time" class="now-time mono">just now</span>
+        </div>
+        <p id="inspector-task" class="now-task">No task reported.</p>
+        <p id="inspector-task-detail" class="now-detail" hidden></p>
+      </section>
+
+      <div id="inspector-progress-wrap" class="progress-wrap" hidden>
+        <div class="progress-head">
+          <span>Progress</span>
+          <span id="inspector-progress-label" class="mono">0%</span>
+        </div>
+        <div id="inspector-progress-track" class="progress-track" role="progressbar" aria-label="Agent progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="inspector-progress-bar"></div>
+        </div>
+      </div>
 
       <dl class="meta-grid">
         <div>
@@ -105,15 +127,28 @@
         </div>
       </dl>
 
-      <div id="inspector-progress-wrap" class="progress-wrap" hidden>
-        <div class="progress-head">
-          <span>Progress</span>
-          <span id="inspector-progress-label" class="mono">0%</span>
-        </div>
-        <div id="inspector-progress-track" class="progress-track" role="progressbar" aria-label="Agent progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="inspector-progress-bar"></div>
-        </div>
-      </div>
+      <section id="team-section" class="team" hidden aria-labelledby="team-title">
+        <h3 id="team-title" class="section-title">Team</h3>
+        <dl class="team-grid">
+          <div>
+            <dt>Team role</dt>
+            <dd id="team-role">Terminal</dd>
+          </div>
+          <div>
+            <dt>Reports to</dt>
+            <dd id="team-report">Top level</dd>
+          </div>
+          <div>
+            <dt>Subagents</dt>
+            <dd id="team-count" class="mono">None</dd>
+          </div>
+          <div>
+            <dt>Session</dt>
+            <dd id="team-session" class="mono">Not reported</dd>
+          </div>
+        </dl>
+        <ul id="team-list" class="team-list" hidden aria-label="Subagents"></ul>
+      </section>
 
       <button id="copy-btn" class="btn btn-primary copy-btn" type="button" data-label="Copy command">
         <span id="copy-label">Copy command</span>
@@ -125,6 +160,39 @@
       </div>
     </div>
   </aside>
+
+  <dialog id="rename-dialog" class="rename-dialog" aria-labelledby="rename-title" aria-describedby="rename-description">
+    <form id="rename-form" class="rename-form" method="dialog" novalidate>
+      <h2 id="rename-title" class="rename-title">Rename agent</h2>
+      <p id="rename-description" class="rename-description">This changes the display name on the floor. The hc name stays the same.</p>
+
+      <div class="rename-field">
+        <label for="rename-input">Display name</label>
+        <input id="rename-input" class="rename-input" type="text" name="name" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="rename-help rename-error">
+        <p id="rename-help" class="rename-help">1 to 32 characters. Saved by the bridge and shown on the floor.</p>
+        <p id="rename-error" class="rename-error" role="alert" hidden></p>
+      </div>
+
+      <dl class="rename-meta">
+        <div>
+          <dt>Current name</dt>
+          <dd id="rename-current-name"></dd>
+        </div>
+        <div>
+          <dt>Original name</dt>
+          <dd id="rename-original-name" class="mono"></dd>
+        </div>
+      </dl>
+
+      <div class="rename-actions">
+        <button id="rename-save" class="btn btn-primary" type="submit">Save</button>
+        <button id="rename-cancel" class="btn btn-secondary" type="button" aria-label="Cancel rename">Cancel</button>
+        <button id="rename-reset" class="btn btn-secondary" type="button" disabled>Reset alias</button>
+      </div>
+    </form>
+  </dialog>
+
+  <p id="rename-live" class="sr-only" role="status" aria-live="polite"></p>
 
   <div id="state-layer" aria-live="polite">
     <section id="state-loading" class="state-panel" aria-labelledby="loading-title">
