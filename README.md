@@ -204,6 +204,7 @@ herdr-iso-space/
 ├── scripts/test-ws.mjs
 ├── DESIGN.md                visual direction and engine contract
 ├── QA.md                    test evidence, design gate, known gaps
+├── USAGE.md                 CPU, memory, disk, bandwidth, and cost snapshot
 └── AGENTS.md                build, architecture, and conventions
 ```
 
@@ -224,4 +225,4 @@ Working prototype, verified against live hc 0.1.23 sessions and the built-in moc
 - Browser checks: dashboard 17/17 at 1440x900, 390x844, and 320x700; features page 49/49 at the same widths. Every anchor resolves, the hero image loads, and there are no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
 - Server checks: `tsc` clean, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, and a read-only static path with traversal protection.
 
-See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps.
+See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps. See [`USAGE.md`](USAGE.md) for the measured CPU, memory, disk, bandwidth, and cost snapshot.
