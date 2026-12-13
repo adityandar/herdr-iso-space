@@ -29,6 +29,7 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 - Inspector: workspace, path, agent id, role, task, turn, relative last-active time, progress, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`.
 - Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
 - Rendering drops to 15fps when the tab is hidden and respects `prefers-reduced-motion`.
+- A static feature overview at `/features` explains the states, room model, data path, camera controls, and deployment. It links back to the live dashboard and does not load the canvas engine.
 
 ## Requirements
 
@@ -60,6 +61,8 @@ npm start
 ```
 
 Open `http://100.102.251.66:7420` from any Tailscale device (replace with `tailscale ip -4` on your VPS). The server binds `0.0.0.0` by default so the Tailscale interface works; use the host firewall if you do not want it on the LAN.
+
+The feature overview is at `/features` on the same host, for example `http://100.102.251.66:7420/features`. The dashboard also links to it from the top bar on desktop.
 
 ## Configuration
 
@@ -192,7 +195,11 @@ herdr-iso-space/
 │   ├── index.html           shell + HUD
 │   ├── styles.css           dark instrument UI
 │   ├── iso-engine.js        isometric renderer and camera
-│   └── app.js               WebSocket client, inspector, controls
+│   ├── app.js               WebSocket client, inspector, controls
+│   └── features/
+│       ├── index.html       static feature landing page at /features
+│       ├── features.css     landing page styles
+│       └── office.webp      real dashboard screenshot, simulator mode
 ├── deploy/herdr-space.service
 ├── scripts/test-ws.mjs
 ├── DESIGN.md                visual direction and engine contract
@@ -212,8 +219,9 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions and the built-in mock. No database, no auth, no frontend build step.
 
-- Frontend payload: about 99KB raw across `public/`, with zero external fonts, images, or libraries.
-- Browser checks: Playwright pass at 1440x900, 390x844, and 320x700 with no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
+- Dashboard payload: 99,715 bytes raw across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under 100KB, with zero external fonts, images, or libraries.
+- The `/features` page is a separate static page. It loads one local 31KB WebP screenshot and does not load the dashboard scripts.
+- Browser checks: dashboard 17/17 at 1440x900, 390x844, and 320x700; features page 49/49 at the same widths. Every anchor resolves, the hero image loads, and there are no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
 - Server checks: `tsc` clean, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, and a read-only static path with traversal protection.
 
 See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps.

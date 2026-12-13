@@ -9,21 +9,21 @@ Environment: Ubuntu VPS `529`, Node 22.22.1, hc 0.1.23, Chromium 1259 via Playwr
 | --- | --- |
 | TypeScript | `npm run check` and `npm run build` pass |
 | Frontend syntax | `node --check public/app.js` and `node --check public/iso-engine.js` pass |
-| Asset budget | `public/` is 99,275 bytes raw (index 6,326; CSS 18,440; engine 44,740; app 29,769), under 100,000 |
+| Asset budget | Dashboard files are 99,715 bytes raw (index 6,387; CSS 18,819; engine 44,740; app 29,769), under 100,000. The `/features` asset set is separate at 57,313 bytes (HTML 11,082; CSS 14,895; image 31,336). |
 | Mock WebSocket | 4 workspaces, 9 agents, all five statuses, status changes and 10s heartbeats observed |
 | Live WebSocket | 1 workspace, 6 agents from real hc sessions; `hc events: connected (7 live terminals)`; live create and finish transitions changed the room and agent counts |
-| Static server | `/`, CSS, JS, `/health` 200; `/favicon.ico` 204; unknown 404; encoded traversal 404; POST 405; HEAD 200; nosniff and no-referrer headers |
+| Static server | `/`, CSS, JS, `/health` 200; `/favicon.ico` 204; `/features`, `/features/`, its CSS and WebP 200; unknown 404; encoded traversal 404; POST 405; HEAD 200; nosniff and no-referrer headers |
 | Production path | `npm start -- --mock --port 7599` built `dist/` and served the compiled server and assets |
 | Shutdown | SIGTERM exits cleanly, frees the port, no orphan `hc events` child |
 | Reconnect | Server kill after live: badge `Reconnecting`, office preserved, no error overlay, automatic recovery to `Live` |
 | Initial failure | Static shell with failed WS: error panel, Retry, then `Live` and 4 rooms after the bridge returned |
-| Browser QA | 17/17 checks passed at 1440x900, 390x844, and 320x700; reduced motion boot; zero console or page errors in normal operation |
+| Browser QA | Dashboard 17/17 checks passed at 1440x900, 390x844, and 320x700; features page 49/49 at the same widths; reduced motion boot; zero console or page errors in normal operation |
 | Keyboard | Canvas arrows, `+`/`-`, `0`, `[`/`]`; visible focus overlay for the screen-reader agent list; Escape closes the inspector |
 | Interactions | Fit all, agent and room selection, inspector open and close, Center, copy with feedback, mobile sheet drag, Retry |
 | Layout | No horizontal overflow at 320, 390, 1440; mobile sheet within 68dvh; 44px primary tap targets |
 | Contrast | Lowest checked pair is `#9a9489` on `#0a111d` at 6.28:1; all status colors and the cyan button text pass AA |
 
-Artifacts from this run are under `/tmp/opencode/qa-herdr/` and `/tmp/opencode/herdr-hud-test/shots/`. They are session artifacts, not repository files.
+Artifacts from this run are under `/tmp/opencode/qa-herdr/`, `/tmp/opencode/qa-features/`, and `/tmp/opencode/herdr-hud-test/shots/`. They are session artifacts, not repository files.
 
 ## Delivery gate
 
@@ -31,23 +31,23 @@ Artifacts from this run are under `/tmp/opencode/qa-herdr/` and `/tmp/opencode/h
 
 - R-02 PASS: no em dash characters anywhere in the project.
 - R-03 PASS: no horizontal overflow at 320, 390, or 1440; sheet respects safe areas; 44px mobile targets.
-- R-17 PASS: no statistics or metrics are displayed.
+- R-17 PASS: no performance statistics or user metrics are displayed. The feature page lists implementation facts (1.5s poll, 10s heartbeat, 15fps hidden, 60fps target, dashboard byte budget).
 - R-18 PASS: no testimonials or fictional people.
-- R-23 PASS: no invented logo, photo, or avatar assets. The wordmark is text; avatars are requested procedural characters.
-- R-24 PASS: there is no navigation with dead links.
+- R-23 PASS: no invented logo, photo, or avatar assets. The wordmark is text; avatars are requested procedural characters; the `/features` hero is a real simulator screenshot.
+- R-24 PASS: all navigation links on the dashboard and the features page resolve. Features page anchors were checked in the DOM.
 - R-25 PASS: all text pairs checked meet WCAG AA; lowest is 6.28:1.
-- R-26 PASS: every control has behavior. Fit all, Center, Copy, Retry, close, and the hidden agent list were exercised.
-- R-27 PASS: loading, empty, and error panels exist and were exercised; reconnect preserves stale data with an honest badge.
+- R-26 PASS: every control has behavior. Fit all, Center, Copy, Retry, close, the hidden agent list, and every features page link were exercised.
+- R-27 PASS: loading, empty, and error panels exist and were exercised; reconnect preserves stale data with an honest badge. The static features page has no data states by nature.
 - R-28 PASS: no FAQ exists.
-- R-32 PASS: Tab order, Enter activation, Escape close, visible focus, and canvas keyboard controls were verified.
+- R-32 PASS: Tab order, Enter activation, Escape close, visible focus, and canvas keyboard controls were verified. The features page skip link and nav focus were checked.
 - R-33 PASS: no patch scripts. All behavior is in source.
 - R-34 PASS: dark-only theme is a deliberate ops-console decision; no broken second theme is shipped.
-- R-35 PASS: build, server, WebSocket, and browser click-through were run and recorded above.
+- R-35 PASS: build, server, WebSocket, and browser click-through were run for the dashboard and the features page.
 - R-36 PASS: no security, compliance, performance, or customer claims. The README says what was tested and what was not.
-- R-37 PASS: direction is documented in `DESIGN.md` (ENERGY 2 / RHYTHM 2 / MOTION 2).
-- R-38 PASS: mock data is labeled `simulator` in the HUD; live data comes from hc.
-- R-39 PASS: native buttons, accessible names, cursor states, focus states, reduced motion, `lang`, title, and landmarks. Zoom is not blocked.
-- R-40 PASS: no images or iframes; two deferred local scripts; no third-party head scripts; no unmeasured performance score claimed.
+- R-37 PASS: direction is documented in `DESIGN.md` (dashboard ENERGY 2 / RHYTHM 2 / MOTION 2; features page MOTION 1).
+- R-38 PASS: mock data is labeled `simulator` in the HUD and the hero caption; live data comes from hc.
+- R-39 PASS: native buttons and links, accessible names, cursor states, focus states, reduced motion, `lang`, title, and landmarks. The hero image has alt text. Zoom is not blocked.
+- R-40 PASS: the dashboard has no images or iframes. The features page has one local WebP with width, height, alt, and `fetchpriority="high"`. Two deferred local dashboard scripts; the features page has no scripts; no third-party head scripts; no unmeasured performance score claimed.
 
 ### Purpose-Gate
 
@@ -90,9 +90,17 @@ Artifacts from this run are under `/tmp/opencode/qa-herdr/` and `/tmp/opencode/h
 - R-30 PASS: no product clone.
 - R-31 PASS: major decisions and reasons are recorded in `DESIGN.md`.
 
+## Features page gate
+
+- Hard Gate: no em dash; no horizontal overflow at 320, 390, or 1440; every anchor resolves; one real simulator screenshot with alt text; skip link and visible nav focus; `lang`, title, and landmarks; no fake claims or statistics; no dead controls.
+- Purpose-Gate: no gradients, no glass, no icon library, no generic illustration. Mono is used only for machine facts. The screenshot is the product, not decoration. Status colors are functional.
+- Liveliness: ENERGY 2 / RHYTHM 2 / MOTION 1. The hero screenshot is the single focal point; sections vary between a state ledger, an asymmetric room split, a four-part data path, a key list, and a command list.
+- Craftsmanship: C-1 to C-5 pass. R-05 no template landing layout; R-11 radii are consistent; R-15 links are specific; R-16 no buzzwords; R-20 identity is the dashboard's own ink/paper/cyan system; R-21 dark theme is justified; R-29 palette is limited; R-30 no clone; R-31 reasons are in `DESIGN.md`.
+- Playwright: 49/49 checks across 1440x900, 390x844, and 320x700, including image load and dimensions, anchor resolution, mobile nav trimming, 44px CTA, skip link, focus, reduced motion, and zero console or page errors.
+
 ## Known gaps
 
-- Safari and Firefox were not run. The CSS keeps `-webkit-backdrop-filter`, uses pointer events, `dvh`, and `inert`, all supported by current versions.
+- Safari and Firefox were not run. The dashboard CSS keeps `-webkit-backdrop-filter`, uses pointer events, `dvh`, and `inert`. The features page has no JavaScript and uses progressive `text-wrap` styling with a normal fallback.
 - Real-device GPU frame rate was not measured. Headless software rendering measured 60fps at DPR 1 and 27 to 30fps at DPR 2; the 15fps hidden throttle was measured.
 - The live `status` delta merge path was validated against the exact event shapes observed during recon and against live create/finish transitions, but no live agent status change was forced during the final QA window.
 - A real screen reader session was not run. The hidden agent list, landmarks, labels, and live regions were inspected and keyboard-tested.

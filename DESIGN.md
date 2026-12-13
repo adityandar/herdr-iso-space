@@ -24,6 +24,18 @@ The product is not a marketing page. It is a live control surface. The office is
 - Bottom-left camera controls: `Fit all` plus a short interaction hint. On mobile the hint shrinks to one line.
 - Inspector: right-side glass panel on desktop (340px), bottom sheet on mobile (max 68dvh), dismissible. It is the only elevated surface.
 - A visually hidden agent list gives screen-reader and keyboard users access to every agent. The canvas is focusable and supports arrow pan, `+`/`-` zoom, `0` fit, `[`/`]` cycle agents.
+- A small `Features` link sits at the end of the top bar on desktop and points at `/features`. It is hidden on mobile to keep the HUD compact.
+
+## Features page
+
+`/features` is a static editorial page, no JavaScript, that explains the five states, the room model, the data path, the camera, and deployment.
+
+- Same tokens as the dashboard: ink, paper, mute, signal cyan, functional status colors. System sans for reading, mono for machine facts.
+- Two-column hero with one real simulator screenshot. No fake product shot, no stock illustration, no glass, no gradients, no icon library.
+- Section rhythm is editorial: a state ledger, an asymmetric room split with an inspector example, a four-part data path, a camera key list, and a command list.
+- The hero image is the only bitmap. It has explicit width and height, `fetchpriority="high"`, and alt text.
+- Dial for this page: ENERGY 2 / RHYTHM 2 / MOTION 1. No animation beyond link hover and focus.
+- `/features` and `/features/` both serve the page. The dashboard top bar links to it on desktop; the page links back to `/` in the header, hero, and footer.
 
 ## Isometric engine contract
 
@@ -77,4 +89,5 @@ The engine owns canvas sizing, device pixel ratio, camera pan/zoom, pointer and 
 - No horizontal overflow at 320px width; tap targets at least 44px.
 - All text meets WCAG AA against its actual background.
 - Focus visible on every control; Escape closes the inspector.
-- Total frontend assets under 100KB.
+- Dashboard assets (`index.html`, `styles.css`, `iso-engine.js`, `app.js`) stay under 100KB. The `/features` page is a separate static asset set.
+- `/features` has no horizontal overflow at 320, 390, or 1440, every anchor resolves, the hero image loads, and there is no console error.

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<meta name="color-scheme" content="dark">
+<title>Features · Herdr Space</title>
+<meta name="description" content="A live isometric floor plan for Herdr Core hc agents: five states, one room per workspace, one-tap attach commands, and a single-port bridge.">
+<meta property="og:title" content="Features · Herdr Space">
+<meta property="og:description" content="See every hc agent at a glance. Rooms, states, attach commands, and a phone-ready camera.">
+<link rel="stylesheet" href="/features/features.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="wordmark" href="/">HERDR <span aria-hidden="true">//</span> SPACE</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#states">States</a>
+      <a href="#room">Rooms</a>
+      <a href="#wire">Wire</a>
+      <a href="#run">Run it</a>
+      <a class="nav-cta" href="/">Open dashboard</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="kicker"><span class="live-dot" aria-hidden="true"></span>Reads hc 0.1.23 over its local socket</p>
+      <h1 id="hero-title">Your coding agents, as a room you can read at a glance.</h1>
+      <p class="lede">Herdr Space turns the live hc terminals on your VPS into an isometric office. Each workspace gets a room. Each agent gets a desk, a lounge, and a state you can see from across the room.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/">Open the live dashboard</a>
+        <a class="btn btn-ghost" href="#states">See the five states</a>
+      </div>
+      <p class="hero-note">Designed for a private tailnet. Read-only. One HTTP and WebSocket port.</p>
+    </div>
+    <figure class="hero-figure">
+      <img src="/features/office.webp" width="1200" height="750" alt="Herdr Space dashboard showing four isometric workspace rooms, agent avatars, and status counts in simulator mode." fetchpriority="high">
+      <figcaption>Simulator mode: four workspaces, nine agents, one floor.</figcaption>
+    </figure>
+  </section>
+
+  <section id="states" class="section wrap" aria-labelledby="states-title">
+    <div class="section-head">
+      <div>
+        <p class="section-label">Status, before text</p>
+        <h2 id="states-title">Five states. Five poses.</h2>
+      </div>
+      <p>You should not need to read a log to know where a run stands. Posture, color, and a badge carry the state first. The inspector carries the detail.</p>
+    </div>
+    <ol class="state-list">
+      <li class="state-row" data-state="working">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div class="state-copy">
+          <h3>Working</h3>
+          <p>Seated at the desk, monitor lit, small code marks above the screen. The agent is mid-turn.</p>
+        </div>
+        <code class="state-code mono">working</code>
+      </li>
+      <li class="state-row" data-state="blocked">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div class="state-copy">
+          <h3>Needs input</h3>
+          <p>Standing beside the desk with a raised hand, an amber <span class="glyph">&excl;</span> badge, and a pulsing room edge. Impossible to miss on a phone.</p>
+        </div>
+        <code class="state-code mono">blocked</code>
+      </li>
+      <li class="state-row" data-state="idle">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div class="state-copy">
+          <h3>Idle</h3>
+          <p>Walks to the lounge, sits, and breathes. No turn in progress, but still on the floor.</p>
+        </div>
+        <code class="state-code mono">idle</code>
+      </li>
+      <li class="state-row" data-state="done">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div class="state-copy">
+          <h3>Done</h3>
+          <p>A green <span class="glyph">&check;</span> floats above the head for ten seconds, then the avatar settles into idle.</p>
+        </div>
+        <code class="state-code mono">done</code>
+      </li>
+      <li class="state-row" data-state="error">
+        <span class="state-dot" aria-hidden="true"></span>
+        <div class="state-copy">
+          <h3>Error</h3>
+          <p>A red <span class="glyph">&times;</span> marks the same ten-second window. The inspector still holds the last task text.</p>
+        </div>
+        <code class="state-code mono">error</code>
+      </li>
+    </ol>
+    <p class="fine-print">Done and error are transient badges, not permanent labels. The room count and status pills stay quiet until the normalized state actually changes.</p>
+  </section>
+
+  <section id="room" class="section wrap" aria-labelledby="room-title">
+    <div class="section-head">
+      <div>
+        <p class="section-label">Spatial model</p>
+        <h2 id="room-title">The workspace is the room.</h2>
+      </div>
+      <p>hc already groups terminals by <code class="inline-code mono">herdr.space</code>. Herdr Space makes that grouping physical, so a glance tells you which project needs you.</p>
+    </div>
+    <div class="split">
+      <div class="split-copy">
+        <ul class="plain-list">
+          <li><strong>Stable layout.</strong> Rooms are ordered by name, not activity. A new status does not make the floor jump.</li>
+          <li><strong>Desks, not grid cells.</strong> A working agent gets a desk. Extra agents stand at the edge instead of overlapping.</li>
+          <li><strong>A lounge for idle.</strong> Idle agents walk to the rug and breathe. The working desks stay clear.</li>
+          <li><strong>Labels that survive.</strong> The room plate carries the workspace name. The inspector holds the full path and attach command.</li>
+        </ul>
+      </div>
+      <figure class="inspector-figure">
+        <figcaption class="example-label mono">Inspector, example</figcaption>
+        <div class="inspector-card">
+          <div class="mini-head">
+            <div>
+              <p class="mini-label mono">Workspace</p>
+              <p class="mini-ws">katalogin-backend</p>
+              <p class="mini-path mono">/home/dev/projects/katalogin-backend</p>
+            </div>
+          </div>
+          <h3 class="mini-agent">opencode-m5</h3>
+          <p class="mini-status" data-state="working"><span aria-hidden="true"></span>Working</p>
+          <p class="mini-role mono">OpenCode &middot; m5</p>
+          <p class="mini-task">Ship inventory retry</p>
+          <dl class="mini-meta">
+            <div><dt>Last active</dt><dd class="mono">8s ago</dd></div>
+            <div><dt>Turn</dt><dd class="mono">11</dd></div>
+          </dl>
+          <div class="mini-progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="78"><span></span></div>
+          <div class="mini-command">
+            <span class="mini-label mono">Attach command</span>
+            <code class="mono">hc attach m5</code>
+          </div>
+          <p class="mini-note">One tap copies this in the live inspector.</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="wire" class="section wrap" aria-labelledby="wire-title">
+    <div class="section-head">
+      <div>
+        <p class="section-label">Data path</p>
+        <h2 id="wire-title">One source, one port, quiet updates.</h2>
+      </div>
+      <p>Herdr Space reads the live hc event stream on the VPS. The browser receives normalized snapshots only when something changes.</p>
+    </div>
+    <ol class="flow" aria-label="Data flow">
+      <li>
+        <p class="flow-step mono">Source</p>
+        <p class="flow-name mono">hc events --json</p>
+        <p>Snapshot, then delta facts from the local socket.</p>
+      </li>
+      <li>
+        <p class="flow-step mono">Bridge</p>
+        <p class="flow-name mono">adapter</p>
+        <p>A 1.5s drift poll, normalized rooms and agents, a state diff.</p>
+      </li>
+      <li>
+        <p class="flow-step mono">Transport</p>
+        <p class="flow-name mono">/ws</p>
+        <p>One HTTP and WebSocket port. State on change, heartbeat every 10s.</p>
+      </li>
+      <li>
+        <p class="flow-step mono">Render</p>
+        <p class="flow-name mono">canvas</p>
+        <p>2D isometric drawing. 60fps target, 15fps when the tab is hidden.</p>
+      </li>
+    </ol>
+    <dl class="specs">
+      <div><dt>Frontend</dt><dd>One canvas. No WebGL, no Three.js, under 100KB for the dashboard.</dd></div>
+      <div><dt>Transport</dt><dd>Single port 7420 over Tailscale. No CORS, no second service.</dd></div>
+      <div><dt>Access</dt><dd>Read-only. The browser never sends keys or kills terminals.</dd></div>
+      <div><dt>Fallback</dt><dd>If hc is missing, the bridge stays up with an empty floor and retries.</dd></div>
+    </dl>
+  </section>
+
+  <section class="section wrap" aria-labelledby="camera-title">
+    <div class="split camera-split">
+      <div>
+        <p class="section-label">Camera</p>
+        <h2 id="camera-title">Built for the phone in your pocket.</h2>
+        <p class="section-lede">One finger pans. Two fingers pinch. Tap an agent to bring it above the sheet and open the inspector. Fit all returns to the full floor.</p>
+      </div>
+      <ul class="key-list">
+        <li><span class="mono">1 finger</span><span>Pan the floor</span></li>
+        <li><span class="mono">2 fingers</span><span>Pinch to zoom</span></li>
+        <li><span class="mono">tap</span><span>Inspect and focus an agent</span></li>
+        <li><span class="mono">keys</span><span>Arrows pan, + / - zoom, 0 fits, [ ] cycles</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="run" class="section wrap" aria-labelledby="run-title">
+    <div class="split run-split">
+      <div>
+        <p class="section-label">Run it</p>
+        <h2 id="run-title">Lives on the VPS, not on your laptop.</h2>
+        <p class="section-lede">The sessions and the bridge stay on the VPS. Close the laptop, open the floor later from your phone. A systemd unit and a mock simulator are included.</p>
+        <p class="fine-print">Full setup steps are in the repository README.</p>
+      </div>
+      <div class="command-list">
+        <div class="command-item"><span class="command-label mono">Live</span><code>npm start</code></div>
+        <div class="command-item"><span class="command-label mono">Demo</span><code>npm start -- --mock</code></div>
+        <div class="command-item"><span class="command-label mono">Service</span><code>sudo systemctl enable --now herdr-space</code></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <p class="wordmark">HERDR <span aria-hidden="true">//</span> SPACE</p>
+    <p>Built for hc 0.1.23. Designed for Tailscale.</p>
+    <a href="/">Open the live dashboard</a>
+  </div>
+</footer>
+</body>
+</html>

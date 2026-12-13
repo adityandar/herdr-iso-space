@@ -24,6 +24,7 @@ npm run test:ws -- ws://127.0.0.1:7420/ws --messages 3
 - `public/iso-engine.js`: pure Canvas isometric renderer. Exposes `window.IsoSpace.create(canvas, options)` with `setState`, `fitAll`, `focusAgent`, `focusWorkspace`, `setSelectedAgent`, `setReducedMotion`, `destroy`.
 - `public/app.js`: WebSocket reconnect, HUD counts, inspector, copy command, state panels, screen-reader agent list. It does not draw the office.
 - `public/index.html` + `styles.css`: shell and HUD. Glass is limited to the top bar and inspector. Status colors are functional.
+- `public/features/`: static feature landing page at `/features`, with its own `features.css` and one real simulator screenshot (`office.webp`). It has no JavaScript and must not load the dashboard engine or app.
 
 ## hc notes
 
@@ -36,9 +37,11 @@ npm run test:ws -- ws://127.0.0.1:7420/ws --messages 3
 
 ## Conventions
 
-- Do not add frontend dependencies or web fonts. Keep the total `public/` payload under 100,000 bytes. Check with `wc -c public/*`.
+- Do not add frontend dependencies or web fonts. Keep the dashboard payload (`public/index.html`, `public/styles.css`, `public/iso-engine.js`, `public/app.js`) under 100,000 bytes. Check with `wc -c public/index.html public/styles.css public/iso-engine.js public/app.js`.
 - `public/app.js` is written without leading indentation and `public/iso-engine.js` is minified on purpose, to hold that byte budget. Do not reformat them in place without rechecking the budget.
+- The `/features` page is a separate static asset set. Keep it JavaScript-free, use the same tokens, and keep its one screenshot honest (simulator mode or a real live capture).
+- `server/index.ts` maps `/features` and `/features/` to `public/features/index.html`; add MIME types for any new asset format.
 - No em dash characters in UI copy, comments, or docs.
 - Status colors: working `#5eead4`, blocked `#fbbf24`, idle `#94a3b8`, done `#4ade80`, error `#fb7185`. Signal cyan `#7dd3fc` is the only interactive accent.
-- Verify with `npm run check`, a mock WS smoke test, and a Playwright pass at 1440x900 and 390x844 before calling a change done.
+- Verify with `npm run check`, a mock WS smoke test, and a Playwright pass at 1440x900, 390x844, and 320x700 before calling a change done. Check the features page anchors, image, overflow, and focus states too.
 - Keep `README.md`, `DESIGN.md`, and this file in sync with behavior changes.

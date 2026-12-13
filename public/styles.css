@@ -27,6 +27,9 @@ button { font: inherit; }
 }
 .server-meta { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--paper-mute); font-size: 10.5px; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-stats { display: flex; flex: 0 0 auto; align-items: center; gap: 14px; margin-left: auto; min-width: 0; }
+.features-link { display: inline-flex; flex: 0 0 auto; align-items: center; min-height: 32px; padding: 0 2px; color: var(--paper-mute); font-size: 11px; line-height: 1; text-decoration: none; cursor: pointer; }
+.features-link:hover { color: var(--paper); }
+.features-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .stat { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; white-space: nowrap; }
 .stat-label { color: var(--paper-mute); font-size: 11px; }
 .stat .mono { color: var(--paper); font-size: 12px; }
@@ -114,6 +117,7 @@ button { font: inherit; }
   #server-meta { display: none; }
 }
 @media (max-width: 720px) {
+  .features-link { display: none; }
   #topbar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "brand rooms conn" "pills pills pills"; gap: 7px 10px; min-height: 0; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
   .brand { grid-area: brand; font-size: 12.5px; }
   #conn { grid-area: conn; justify-self: end; height: 23px; padding: 0 8px; font-size: 11.5px; }

@@ -28,6 +28,7 @@ const MIME_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".webp": "image/webp",
   ".json": "application/json; charset=utf-8",
   ".woff2": "font/woff2",
 };
@@ -363,7 +364,11 @@ async function main(): Promise<void> {
       return;
     }
     const lookup =
-      decoded === "/" || decoded === "/index.html" ? "/index.html" : decoded;
+      decoded === "/" || decoded === "/index.html"
+        ? "/index.html"
+        : decoded === "/features" || decoded === "/features/"
+          ? "/features/index.html"
+          : decoded;
     await servePublicFile(response, lookup, headOnly);
   }
 
