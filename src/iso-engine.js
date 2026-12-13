@@ -304,6 +304,30 @@
         return value + "\u2026"
     }
 
+    function fitMiddle(g, text, maxW) {
+        var value = String(text || "");
+        if (g.measureText(value).width <= maxW) return value;
+        var parts = value.split(" / ");
+        if (parts.length === 2) {
+            var left = parts[0];
+            var right = parts[1];
+            while (left.length > 3 && g.measureText(left + "\u2026 / " + right).width > maxW) {
+                left = left.slice(0, -1)
+            }
+            var out = left + "\u2026 / " + right;
+            if (g.measureText(out).width <= maxW) return out;
+            while (right.length > 3 && g.measureText(left + "\u2026 / " + right + "\u2026").width > maxW) {
+                right = right.slice(0, -1)
+            }
+            return left + "\u2026 / " + right + "\u2026"
+        }
+        var chars = Array.from(value);
+        while (chars.length > 1 && g.measureText(chars.join("") + "\u2026").width > maxW) {
+            chars.splice(Math.max(1, Math.floor(chars.length / 2)), 1)
+        }
+        return chars.join("") + "\u2026"
+    }
+
     function nowMs() {
         return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
     }
@@ -470,7 +494,7 @@
                 padTop = W < 900 ? 84 : 64,
                 padBottom = W < 900 ? 124 : 96;
             var z = Math.min(1.05, (W - padX * 2) / (maxX - minX), (H - padTop - padBottom) / (maxY - minY));
-            z = clamp(z, .3, 2.2);
+            z = clamp(z, .24, 2.2);
             target.x = (minX + maxX) / 2;
             target.y = (minY + maxY) / 2 + (padBottom - padTop) / (2 * z);
             target.z = z;
@@ -485,7 +509,7 @@
         }
 
         function zoomAt(sx, sy, factor) {
-            var nz = clamp(target.z * factor, .3, 2.2);
+            var nz = clamp(target.z * factor, .24, 2.2);
             if (Math.abs(nz - target.z) < 1e-4) return;
             var wx = (sx - W / 2) / target.z + target.x;
             var wy = (sy - H / 2) / target.z + target.y;
@@ -2731,7 +2755,7 @@
             claimed.push(rect);
             rec.tagRect = rect;
             var col = STATUS[rec.eff] || STATUS.idle;
-            var dim = rec.eff === "idle" || (rec.eff === "done" || rec.eff === "error") && t < rec.badgeUntil;
+            var dim = rec.eff === "idle";
             ctx.save();
             ctx.globalAlpha = rec.alpha;
             ctx.fillStyle = hovered || selected ? "rgba(8,13,20,0.97)" : "rgba(8,13,20,0.92)";
@@ -2748,7 +2772,7 @@
             ctx.textAlign = "left";
             ctx.textBaseline = "alphabetic";
             ctx.font = close ? SANS_NAME_CLOSE : SANS_NAME;
-            ctx.fillStyle = selected ? "#7dd3fc" : "#b8b1a4";
+            ctx.fillStyle = "#b8b1a4";
             ctx.fillText(name, tx, ty);
             if (rec.isLead) {
                 ctx.fillStyle = hexA(roomOf(rec).accent, .85);
@@ -2819,7 +2843,8 @@
                     continue
                 }
                 var compact = W < 480;
-                var showTask = room.label.task && (z < .85 || room.agents.length > 3) && z < 1.25 && (!compact || rooms.length <= 4);
+                var showTask = room.label.task && (z < .85 || room.agents.length > 3) && z < 1.25 && !compact;
+                var compactTask = compact && Boolean(room.label.task);
                 var lw = Math.min(room.label.w, compact ? 178 : 232),
                     lh = compact ? 30 : showTask ? 47 : 34;
                 var bx = (room.ox - view.x) * z + W / 2 - lw / 2;
@@ -2879,10 +2904,34 @@
                 ctx.fillStyle = "#e2eaf4";
                 ctx.font = compact ? SANS_11 : SANS_12;
                 ctx.textAlign = "left";
-                ctx.fillText(fitText(ctx, room.label.name, lw - 22), bx + 12, by + (compact ? 13 : 16));
-                ctx.fillStyle = room.label.team ? "#8ec5d8" : "#7f93a8";
-                ctx.font = compact ? MONO_9 : MONO_10;
-                ctx.fillText(fitText(ctx, room.label.count, lw - 22), bx + 12, by + (compact ? 24 : 28));
+                var labelName = compact && room.label.team ?
+                    fitMiddle(ctx, room.label.name, lw - 22) :
+                    fitText(ctx, room.label.name, lw - 22);
+                ctx.fillText(labelName, bx + 12, by + (compact ? 13 : 16));
+                if (compactTask) {
+                    var taskColor = STATUS[room.label.status] || STATUS.idle;
+                    ctx.fillStyle = taskColor;
+                    ctx.beginPath();
+                    ctx.arc(bx + 13.5, by + 23.5, 2.1, 0, TAU);
+                    ctx.fill();
+                    ctx.fillStyle = "#b8b1a4";
+                    ctx.font = SANS_TASK;
+                    ctx.textAlign = "left";
+                    var taskWidth = lw - 27 - (room.label.suffix ? 13 : 0);
+                    ctx.fillText(fitText(ctx, room.label.task, taskWidth), bx + 19, by + 26);
+                    if (room.label.suffix) {
+                        ctx.fillStyle = "#7f93a8";
+                        ctx.font = MONO_9;
+                        ctx.textAlign = "right";
+                        ctx.fillText(room.label.suffix, bx + lw - 8, by + 26);
+                        ctx.textAlign = "left"
+                    }
+                } else {
+                    ctx.fillStyle = room.label.team ? "#a9b6c4" : "#7f93a8";
+                    ctx.font = compact ? MONO_9 : MONO_10;
+                    ctx.textAlign = "left";
+                    ctx.fillText(fitText(ctx, room.label.count, lw - 22), bx + 12, by + (compact ? 24 : 28));
+                }
                 if (showTask) {
                     var col = STATUS[room.label.status] || STATUS.idle;
                     ctx.fillStyle = col;
@@ -3186,7 +3235,7 @@
                         var dx = arr[1].x - arr[0].x;
                         var dy = arr[1].y - arr[0].y;
                         var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-                        var nz = clamp(pinch.z * (dist / pinch.d), .3, 2.2);
+                        var nz = clamp(pinch.z * (dist / pinch.d), .24, 2.2);
                         target.z = nz;
                         target.x = pinch.wx - (mx - W / 2) / nz;
                         target.y = pinch.wy - (my - H / 2) / nz;

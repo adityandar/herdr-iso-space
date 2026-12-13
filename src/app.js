@@ -144,6 +144,12 @@ if (!agent) return "Agent";
 return asString(agent.originalName, "") || asString(agent.name, "") || "Agent " + asString(agent.id, "");
 }
 
+function taskLabel(agent) {
+var text = asString(agent && agent.currentTask, "").trim();
+text = text.replace(/^(Finished|Failed):\s*/i, "").trim();
+return text || "No task reported.";
+}
+
 function isSubagent(agent) {
 return Boolean(agent && (agent.isSubagent || asString(agent.parentId, "")));
 }
@@ -413,7 +419,7 @@ setText(el.countIdle, counts.idle);
 setText(el.statRooms, counts.rooms);
 if (el.statTeams) {
 if (counts.teams > 0) {
-setText(el.statTeams, counts.teams + (counts.teams === 1 ? " team" : " teams"));
+setText(el.statTeams, "\u00b7 " + counts.teams + (counts.teams === 1 ? " team" : " teams"));
 el.statTeams.hidden = false;
 } else {
 setText(el.statTeams, "");
@@ -460,7 +466,7 @@ parts.push("reports to " + displayName(company.lead.agent));
 } else if (company && company.isLead && company.subagentCount > 0) {
 parts.push("leads " + company.subagentCount + " " + (company.subagentCount === 1 ? "subagent" : "subagents"));
 }
-parts.push("task " + asString(agent.currentTask, "No task reported."));
+parts.push("task " + taskLabel(agent));
 return parts.join(", ");
 }
 
@@ -564,7 +570,7 @@ labelNode.textContent = defaultLabel;
 }
 
 function renderTask(agent, status) {
-var task = asString(agent.currentTask, "").trim() || "No task reported.";
+var task = taskLabel(agent);
 setText(el.task, task);
 el.task.title = task;
 var detail = asString(agent.taskDetail, "").trim();
