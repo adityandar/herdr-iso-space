@@ -9,7 +9,7 @@ Environment: Ubuntu VPS `529`, Node 22.22.1, hc 0.1.23, Chromium 1259 via Playwr
 | --- | --- |
 | TypeScript | `npm run check` and `npm run build` pass |
 | Frontend syntax | `node --check public/app.js` and `node --check public/iso-engine.js` pass |
-| Asset budget | `public/` is 99,218 bytes raw (index 6,326; CSS 18,440; engine 44,740; app 29,712), under 100,000 |
+| Asset budget | `public/` is 99,275 bytes raw (index 6,326; CSS 18,440; engine 44,740; app 29,769), under 100,000 |
 | Mock WebSocket | 4 workspaces, 9 agents, all five statuses, status changes and 10s heartbeats observed |
 | Live WebSocket | 1 workspace, 6 agents from real hc sessions; `hc events: connected (7 live terminals)`; live create and finish transitions changed the room and agent counts |
 | Static server | `/`, CSS, JS, `/health` 200; `/favicon.ico` 204; unknown 404; encoded traversal 404; POST 405; HEAD 200; nosniff and no-referrer headers |

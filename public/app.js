@@ -900,7 +900,7 @@ flashCopied(button, labelNode, defaultLabel);
 toast("Copied " + text);
 }).catch(function () {
 selectContents(commandNode);
-toast("Press Ctrl+C to copy", 4200);
+toast(mobileQuery.matches ? "Select the command and copy it" : "Press Ctrl+C to copy", 4200);
 });
 }
 
