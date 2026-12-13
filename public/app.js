@@ -354,7 +354,7 @@ button.setAttribute("data-agent-id", String(agent.id));
 button.setAttribute("data-workspace-id", String(workspace.id));
 updateAgentButton(button, agent, workspace, status);
 button.addEventListener("click", function () {
-if (state.engine && typeof state.engine.focusAgent === "function") state.engine.focusAgent(String(agent.id));
+focusAgent(agent.id);
 openInspector(String(agent.id), String(workspace.id), button);
 });
 return button;
@@ -577,12 +577,22 @@ if (!hit) return;
 setText(el.last, formatRelative(hit.agent.lastActiveMs, asString(hit.agent.lastActive, "unknown")));
 }
 
+function focusOffset() {
+return mobileQuery.matches ? -Math.round(window.innerHeight * 0.25) : 0;
+}
+
+function focusAgent(id) {
+if (!state.engine || typeof state.engine.focusAgent !== "function") return;
+state.engine.focusAgent(String(id), focusOffset());
+}
+
 function handleHit(hit) {
 if (!hit || !hit.type) {
 if (state.inspector) closeInspector();
 return;
 }
 if (hit.type === "agent") {
+focusAgent(hit.agentId);
 openInspector(hit.agentId, hit.workspaceId, el.canvas);
 } else if (hit.type === "room") {
 if (state.engine && typeof state.engine.focusWorkspace === "function") {
@@ -945,8 +955,8 @@ closeInspector();
 });
 
 el.centerBtn.addEventListener("click", function () {
-if (!state.inspector || !state.engine || typeof state.engine.focusAgent !== "function") return;
-state.engine.focusAgent(state.inspector.agentId);
+if (!state.inspector) return;
+focusAgent(state.inspector.agentId);
 });
 
 el.copyBtn.addEventListener("click", function () {

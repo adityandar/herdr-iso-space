@@ -422,7 +422,7 @@ catch(e){ro=null}
 }
 window.addEventListener("resize",resize);if(typeof document!=="undefined")document.addEventListener("visibilitychange",onVisibility);canvas.addEventListener("pointerdown",onPointerDown);canvas.addEventListener("pointermove",onPointerMove);canvas.addEventListener("pointerup",onPointerUp);canvas.addEventListener("pointercancel",onPointerCancel);canvas.addEventListener("pointerleave",onLeave);canvas.addEventListener("wheel",onWheel,{passive:false}
 );canvas.addEventListener("keydown",onKeyDown);resize();rafId=requestAnimationFrame(frame);return{setState,setSelectedAgent,fitAll:function(){if(!destroyed)fitAllView(false)}
-,focusAgent:function(id){if(destroyed)return;var rec=agentById[String(id)];if(!rec)return;target.x=rec.room.ox+lx(rec.x,rec.y);target.y=rec.room.oy+ly(rec.x,rec.y)-14;target.z=1.45;userMoved=true}
+,focusAgent:function(id,offsetY){if(destroyed)return;var rec=agentById[String(id)];if(!rec)return;target.x=rec.room.ox+lx(rec.x,rec.y);target.y=rec.room.oy+ly(rec.x,rec.y)-14;target.z=1.45;if(typeof offsetY==="number"&&offsetY!==0)target.y-=offsetY/target.z;userMoved=true}
 ,focusWorkspace:function(id){if(destroyed)return;var room=roomById[String(id)];if(!room)return;target.x=room.ox;target.y=room.oy+8;target.z=1.1;userMoved=true}
 ,setReducedMotion,destroy:function(){if(destroyed)return;destroyed=true;if(rafId)cancelAnimationFrame(rafId);rafId=0;if(ro){try{ro.disconnect()}
 catch(e){}

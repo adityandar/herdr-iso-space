@@ -27,7 +27,7 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 - One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber `!`, and a pulsing room edge. Idle agents walk to the lounge and breathe. Done and error show a `✓` or `×` for ten seconds, then settle to idle.
 - Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room count, and Working / Needs input / Idle counts.
 - Inspector: workspace, path, agent id, role, task, turn, relative last-active time, progress, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`.
-- Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
+- Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
 - Rendering drops to 15fps when the tab is hidden and respects `prefers-reduced-motion`.
 
 ## Requirements

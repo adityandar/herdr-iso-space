@@ -39,7 +39,7 @@ window.IsoSpace = { create(canvas, options) }
 engine.setState(workspaces)        // Workspace[] from server/types.ts
 engine.setSelectedAgent(idOrNull)  // draw selection ring
 engine.fitAll()                    // frame every room
-engine.focusAgent(agentId)         // center and zoom on one avatar
+engine.focusAgent(agentId, screenOffsetY) // optional pixel offset, negative moves it up
 engine.focusWorkspace(workspaceId) // center on one room
 engine.setReducedMotion(bool)      // disable non-essential motion
 engine.destroy()                   // remove listeners and stop rAF
