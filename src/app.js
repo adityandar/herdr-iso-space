@@ -1228,7 +1228,7 @@ if (status === 400) return "That name was not accepted. Use 1 to 32 characters a
 if (status === 405) return "The bridge does not accept renames yet. Update the server and try again.";
 if (status === 409) return "Another agent is already named " + name + ". Pick a different name.";
 if (status === 415) return "The bridge rejected the request format. Reload the page and try again.";
-return "The name was not saved. Try again (status " + status + ").";
+return "The name was not saved. Check the bridge connection, then try again.";
 }
 
 function finishRenameFailure(message) {
@@ -1277,8 +1277,7 @@ el.renameInput.focus();
 return;
 }
 if (name === displayName(hit.agent)) {
-showRenameError("That is already the current name.");
-el.renameInput.focus();
+closeRename();
 return;
 }
 }

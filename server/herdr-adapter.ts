@@ -472,6 +472,17 @@ function teamSummaryFor(
   }
   if (root === null || sessions.length === 0) return null;
   sessions.sort(compareSessions);
+  const visibleIds = new Set(sessions.map((session) => session.id));
+  for (const session of sessions) {
+    if (
+      session.parentId !== null &&
+      session.parentId !== root &&
+      !visibleIds.has(session.parentId)
+    ) {
+      session.parentId = root;
+      session.depth = 1;
+    }
+  }
   return {
     root,
     sessions: sessions.slice(0, MAX_SESSIONS_PER_TEAM),
@@ -1549,10 +1560,13 @@ export class HerdrAdapter {
   setAlias(
     agentId: string,
     alias: string | null,
-  ): { ok: true; alias: string | null } | { ok: false } {
-    if (!this.isAgentVisible(agentId)) return { ok: false };
+  ):
+    | { ok: true; alias: string | null }
+    | { ok: false; reason: "missing" | "persist" } {
+    if (!this.isAgentVisible(agentId)) return { ok: false, reason: "missing" };
     const stored = this.aliases.set(agentId, alias);
     this.emitSnapshot(true);
+    if (this.aliases.hasWriteError) return { ok: false, reason: "persist" };
     return { ok: true, alias: stored };
   }
 
@@ -1845,7 +1859,10 @@ export class HerdrAdapter {
         const slug =
           MOCK_SLUGS[this.mockSubagentSeq % MOCK_SLUGS.length] ?? "quiet-meadow";
         const parent = this.mockSubagents.find(
-          (sub) => sub.leadId === lead.id && sub.depth === 1,
+          (sub) =>
+            sub.leadId === lead.id &&
+            sub.depth === 1 &&
+            sub.status === "working",
         );
         const depth = parent ? 2 : 1;
         this.mockSubagents.push({

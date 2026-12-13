@@ -102,6 +102,7 @@ export class AliasStore {
   private readonly log: (message: string) => void;
   private readonly aliases = new Map<string, string>();
   private writeErrorLogged = false;
+  private writeFailed = false;
 
   constructor(options: AliasStoreOptions = {}) {
     this.log = options.onLog ?? (() => {});
@@ -112,6 +113,11 @@ export class AliasStore {
   /** Absolute path of the backing file. */
   get filePath(): string {
     return this.file;
+  }
+
+  /** True when the last write did not reach disk. */
+  get hasWriteError(): boolean {
+    return this.writeFailed;
   }
 
   /** Current alias for an agent id, or null. */
@@ -214,7 +220,9 @@ export class AliasStore {
       writeFileSync(tmp, payload, { mode: 0o600 });
       renameSync(tmp, this.file);
       this.writeErrorLogged = false;
+      this.writeFailed = false;
     } catch (error) {
+      this.writeFailed = true;
       if (!this.writeErrorLogged) {
         this.writeErrorLogged = true;
         this.log(`aliases: failed to persist ${this.file}: ${errorMessage(error)}`);

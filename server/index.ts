@@ -49,6 +49,11 @@ interface ClientState {
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Content-Security-Policy":
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -520,6 +525,10 @@ async function main(): Promise<void> {
 
     const result = adapter.setAlias(agentId, validation.alias);
     if (!result.ok) {
+      if (result.reason === "persist") {
+        sendJson(response, 500, { ok: false, error: "persist_failed", agentId });
+        return;
+      }
       sendJson(response, 404, { ok: false, error: "unknown_agent", agentId });
       return;
     }
