@@ -1,8 +1,14 @@
 # Herdr Isometric Space
 
+[![CI](https://github.com/adityandar/herdr-iso-space/actions/workflows/ci.yml/badge.svg)](https://github.com/adityandar/herdr-iso-space/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/badge/node-20%20%7C%2022-5eead4)](package.json)
+[![Frontend dependencies](https://img.shields.io/badge/frontend%20deps-0-7dd3fc)](#architecture)
+
 A live 2.5D isometric office for AI coding agents managed by Herdr Core (`hc`) on a headless Ubuntu VPS. Each Herdr workspace becomes a room. Each terminal becomes a little character whose posture, badge, and desk tell you whether it is working, blocked, idle, done, or in error.
 
 Built for a single operator on a private Tailscale network. Pure 2D Canvas, no WebGL, no Three.js, no frontend dependencies.
+
+![The isometric office in simulator mode](public/features/office.webp)
 
 ```
  Browser (desktop / phone)            VPS
@@ -201,10 +207,11 @@ herdr-iso-space/
 │       ├── features.css     landing page styles
 │       └── office.webp      real dashboard screenshot, simulator mode
 ├── deploy/herdr-space.service
-├── scripts/test-ws.mjs
+├── scripts/test-ws.mjs      protocol smoke test
+├── scripts/check-assets.mjs byte budget and copy rules
 ├── DESIGN.md                visual direction and engine contract
 ├── QA.md                    test evidence, design gate, known gaps
-├── USAGE.md                 CPU, memory, disk, bandwidth, and cost snapshot
+├── CHANGELOG.md             release history
 └── AGENTS.md                build, architecture, and conventions
 ```
 
@@ -220,9 +227,9 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions and the built-in mock. No database, no auth, no frontend build step.
 
-- Dashboard payload: 99,715 bytes raw across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under 100KB, with zero external fonts, images, or libraries.
+- Dashboard payload: 99,715 bytes raw across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 100KB budget checked by `npm run check:assets`, with zero external fonts, images, or libraries.
 - The `/features` page is a separate static page. It loads one local 31KB WebP screenshot and does not load the dashboard scripts.
 - Browser checks: dashboard 17/17 at 1440x900, 390x844, and 320x700; features page 49/49 at the same widths. Every anchor resolves, the hero image loads, and there are no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
 - Server checks: `tsc` clean, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, and a read-only static path with traversal protection.
 
-See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps. See [`USAGE.md`](USAGE.md) for the measured CPU, memory, disk, bandwidth, and cost snapshot.
+See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps. See [`CHANGELOG.md`](CHANGELOG.md) for release history.

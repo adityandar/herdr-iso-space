@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      - name: Asset and copy budget
+        run: npm run check:assets
+
+      - name: Mock WebSocket smoke test
+        run: |
+          node dist/index.js --mock --host 127.0.0.1 --port 7420 > /tmp/herdr-space.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:7420/health > /dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:7420/health | grep -q '"ok":true'
+          node scripts/test-ws.mjs ws://127.0.0.1:7420/ws --messages 3 --timeout 20000
+          curl -fsS http://127.0.0.1:7420/features | grep -q 'Herdr'
+          if grep -q 'ERROR\|fatal' /tmp/herdr-space.log; then
+            cat /tmp/herdr-space.log
+            exit 1
+          fi
