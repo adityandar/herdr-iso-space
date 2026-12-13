@@ -29,10 +29,13 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 
 ## What it shows
 
-- One raised isometric room per workspace, arranged in a stable grid. Workspace name and agent count sit on the room edge.
-- One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber `!`, and a pulsing room edge. Idle agents walk to the lounge and breathe. Done and error show a `✓` or `×` for ten seconds, then settle to idle.
-- Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room count, and Working / Needs input / Idle counts.
-- Inspector: workspace, path, agent id, role, task, turn, relative last-active time, progress, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`.
+- One raised isometric room per workspace, arranged in a stable grid. Room cards carry the workspace name, the interior type, agent counts, and the top active task.
+- Five interiors: office, lab, studio, library, and war room. Each has its own desks, pantry, meeting nook, wall treatment, props, and rug so a room reads as a place before you read the label.
+- One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber status rail, and a pulsing room edge. Idle agents walk to the pantry and breathe. Done and error mark the task tag for ten seconds, then settle to idle.
+- Task visibility at three zoom tiers: room cards show the top active task at overview, collision-managed agent tags show display name and task when zoomed in, and close zoom widens them. Idle agents never get an invented task.
+- Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. Subagents take seats around the table. The room dissolves when the team finishes.
+- Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room and team counts, and Working / Needs input / Idle counts.
+- Inspector: workspace, path, agent id, role, the full current task with detail and kind, turn, relative last-active time, progress, team context, subagent list, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`. `Rename` opens a dialog or mobile bottom sheet and persists a display alias on the server.
 - Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
 - Rendering drops to 15fps when the tab is hidden and respects `prefers-reduced-motion`.
 - A static feature overview at `/features` explains the states, room model, data path, camera controls, and deployment. It links back to the live dashboard and does not load the canvas engine.
@@ -50,6 +53,7 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 cd ~/projects/coding/herdr-iso-space
 npm ci
 npm run check
+npm run build
 ```
 
 Demo without touching hc:
@@ -58,7 +62,7 @@ Demo without touching hc:
 npm start -- --mock
 ```
 
-Open `http://127.0.0.1:7420`. The mock generator cycles four workspaces and every agent state.
+Open `http://127.0.0.1:7420`. The mock generator cycles four workspaces, up to two team rooms, every agent state, and all five room archetypes.
 
 Live mode:
 
@@ -77,7 +81,10 @@ The feature overview is at `/features` on the same host, for example `http://100
 | `HOST` / `--host` | `0.0.0.0` | HTTP bind address |
 | `PORT` / `--port` | `7420` | HTTP and WebSocket port |
 | `HC_BIN` | auto | Path to hc. Discovery tries `hc`, `~/.local/bin/hc`, `/usr/local/bin/hc`, `/usr/bin/hc` |
-| `--mock` | off | Simulated workspaces, no hc calls |
+| `OPENCODE_DB` | `~/.local/share/opencode/opencode.db` | OpenCode session database read by the optional subagent observer |
+| `OPENCODE_SESSIONS` | on | Set to `off` to ignore OpenCode sessions and show terminals only |
+| `ALIASES_FILE` | `~/.local/state/herdr-iso-space/aliases.json` | Persistent display aliases written by `POST /api/rename` |
+| `--mock` | off | Simulated workspaces and teams, no hc calls |
 
 The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small JSON status document.
 
@@ -86,8 +93,10 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
 1. The adapter spawns `hc events --json`. Its first line is a full terminal snapshot, then one JSON-RPC notification per change (`created`, `status`, `title`, `turn`, `labels`, `finished`, `removed`, and so on).
 2. Deltas merge into an in-memory terminal map. A 1.5s `hc ls --json` poll catches drift and new or vanished terminals, and `hc get` fills in full records when needed.
 3. Terminals are grouped by the `herdr.space` label into rooms, filtered to live agents (bare shells with no status, name, or label are dropped), and normalized to the contract in `server/types.ts`.
-4. The server broadcasts `STATE_UPDATE` only when the normalized payload changes, plus `HEARTBEAT` every 10s. Mobile clients stay idle-quiet between changes.
-5. The browser reconnects with exponential backoff (800ms to 8s) and requests a fresh snapshot on open.
+4. An optional read-only observer walks the OpenCode `session_v2` tree from the session ids in each terminal's `records`. A terminal with live descendants becomes a team room, `<workspace> / <lead>`, with its subagents. Team rooms last while a descendant is visible.
+5. Aliases from `ALIASES_FILE` replace display names only. `POST /api/rename` validates, persists, and broadcasts a fresh snapshot.
+6. The server broadcasts `STATE_UPDATE` only when the normalized payload changes, plus `HEARTBEAT` every 10s. Mobile clients stay idle-quiet between changes.
+7. The browser reconnects with exponential backoff (800ms to 8s) and requests a fresh snapshot on open. The canvas draws room cards at overview, collision-managed task tags at closer zoom, and five room interiors: office, lab, studio, library, war room.
 
 ### WebSocket payload
 
@@ -107,6 +116,9 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
       "id": "sp229d883dab24b56b1af1b65762465733",
       "name": "katalogin-backend",
       "path": "/home/user/projects/katalogin",
+      "kind": "workspace",
+      "archetype": "lab",
+      "parentAgentId": null,
       "agents": [
         {
           "id": "t11",
@@ -114,12 +126,57 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
           "role": "OpenCode",
           "status": "working",
           "currentTask": "Refactoring auth middleware",
+          "taskDetail": null,
+          "taskKind": null,
           "attachCommand": "hc attach t11",
           "lastActive": "2s ago",
           "lastActiveMs": 1733999998000,
           "turn": 17,
           "progress": null,
-          "machine": null
+          "machine": null,
+          "parentId": null,
+          "depth": 0,
+          "sessionId": "ses_d925172a5ffeeZy1WOc2hU4F9O",
+          "isSubagent": false,
+          "isLead": false,
+          "subagentCount": 0,
+          "updatedMs": 1733999998000,
+          "alias": null,
+          "originalName": "opencode-t11"
+        }
+      ]
+    },
+    {
+      "id": "team:t15",
+      "name": "sellercatalog / checkout-fix",
+      "path": "/home/user/projects/sellercatalog",
+      "kind": "team",
+      "archetype": "war-room",
+      "parentAgentId": "t15",
+      "agents": [
+        {
+          "id": "t15",
+          "name": "checkout-fix",
+          "role": "OpenCode",
+          "status": "working",
+          "currentTask": "Review checkout retry policy",
+          "parentId": null,
+          "depth": 0,
+          "isSubagent": false,
+          "isLead": true,
+          "subagentCount": 2
+        },
+        {
+          "id": "ses_d8f50e493ffej3TftULvN2eZXN",
+          "name": "Clever Knight",
+          "role": "General",
+          "status": "working",
+          "currentTask": "Trace failed retries",
+          "parentId": "t15",
+          "depth": 1,
+          "isSubagent": true,
+          "isLead": false,
+          "subagentCount": 0
         }
       ]
     }
@@ -132,13 +189,12 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
 ## Build and verify
 
 ```bash
-npm run check
-npm run build
+npm run verify
 npm start -- --mock
 npm run test:ws -- ws://127.0.0.1:7420/ws --messages 3 --timeout 20000
 ```
 
-`test:ws` validates the payload shape, unique agent ids, known statuses, and counts. It exits non-zero on a bad or missing message.
+`verify` runs the asset builds, JS syntax checks, `tsc`, the byte budget, and the unit tests for aliases and session mapping. `test:ws` validates the payload shape, unique agent ids, known statuses, team coherence, and counts. Both exit non-zero on a bad result.
 
 ## Deploy as a systemd service
 
@@ -185,8 +241,9 @@ Then open the printed `https://<machine>.<tailnet>.ts.net` URL. The WebSocket up
 ## Security
 
 - No application login. Access control is the tailnet. Do not publish port 7420 to the public internet.
-- The server only reads hc state. It never sends keys, kills terminals, or accepts commands from the browser.
-- Static serving is path-traversal guarded and sends `X-Content-Type-Options: nosniff`.
+- The server reads hc state and the OpenCode session database read-only. It never sends keys, kills terminals, or accepts arbitrary commands from the browser.
+- The only write endpoint is `POST /api/rename`. It requires JSON, rejects cross-origin and cross-site requests, limits the body to 4KB, validates 1 to 32 characters, rejects duplicate display names, and writes only the alias file outside the repository.
+- Static serving is path-traversal guarded and sends `nosniff`, `no-referrer`, frame denial, a same-origin CSP, and a restrictive permissions policy.
 - `hc attach` is deliberately left to your SSH client. The browser only copies the command.
 
 ## Layout
@@ -194,24 +251,34 @@ Then open the printed `https://<machine>.<tailnet>.ts.net` URL. The WebSocket up
 ```
 herdr-iso-space/
 ├── server/
-│   ├── index.ts             single-port HTTP + WebSocket server
-│   ├── herdr-adapter.ts     hc events/poll adapter, normalizer, mock generator
+│   ├── index.ts             HTTP + WebSocket server, rename API
+│   ├── herdr-adapter.ts     hc events/poll adapter, rooms, teams, mock
+│   ├── opencode-sessions.ts optional read-only subagent observer
+│   ├── aliases.ts           persistent display-name aliases
 │   └── types.ts             shared contract
+├── src/
+│   ├── iso-engine.js        readable isometric renderer source
+│   └── app.js               readable WebSocket, HUD, inspector source
 ├── public/
 │   ├── index.html           shell + HUD
 │   ├── styles.css           dark instrument UI
-│   ├── iso-engine.js        isometric renderer and camera
-│   ├── app.js               WebSocket client, inspector, controls
+│   ├── iso-engine.js        generated minified renderer
+│   ├── app.js               generated minified client
 │   └── features/
 │       ├── index.html       static feature landing page at /features
 │       ├── features.css     landing page styles
 │       └── office.webp      real dashboard screenshot, simulator mode
+├── test/                    node:test suites
+├── docs/                    contract, design, scene, and copy briefs
 ├── deploy/herdr-space.service
 ├── scripts/test-ws.mjs      protocol smoke test
 ├── scripts/check-assets.mjs byte budget and copy rules
+├── scripts/build-engine.mjs terser build for the renderer
+├── scripts/build-app.mjs    terser build for the client
 ├── DESIGN.md                visual direction and engine contract
 ├── QA.md                    test evidence, design gate, known gaps
 ├── CHANGELOG.md             release history
+├── USAGE.md                 measured CPU, memory, disk, bandwidth
 └── AGENTS.md                build, architecture, and conventions
 ```
 
@@ -222,14 +289,20 @@ herdr-iso-space/
 - **Port already in use.** `ss -ltnp | grep 7420`, then stop the old process or set `PORT`.
 - **Phone cannot connect.** Confirm both devices show in `tailscale status`, then use `http://100.x.y.z:7420` from the VPS `tailscale ip -4`, not `localhost`.
 - **Inspector copy does nothing.** Tailscale HTTP is not a secure context, so the app falls back to `document.execCommand`. If the browser still blocks it, the command is selected for manual copy.
+- **No team room appears.** Check `OPENCODE_SESSIONS` and that the OpenCode database exists. The observer is optional and disabled on Node builds without `node:sqlite`; terminals still render normally.
+- **Rename says the name is taken.** Display names are unique across the current floor. Pick another name or clear the other alias first.
+- **Rename is rejected as cross-origin.** Open the dashboard through the same host and port you use for the API. Do not mix a Tailscale hostname with a localhost origin.
 
 ## Status
 
-Working prototype, verified against live hc 0.1.23 sessions and the built-in mock. No database, no auth, no frontend build step.
+Working prototype, verified against live hc 0.1.23 sessions, the OpenCode session database, and the built-in mock. No application auth, no frontend framework, no runtime frontend dependencies.
 
-- Dashboard payload: 99,715 bytes raw across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 100KB budget checked by `npm run check:assets`, with zero external fonts, images, or libraries.
-- The `/features` page is a separate static page. It loads one local 31KB WebP screenshot and does not load the dashboard scripts.
-- Browser checks: dashboard 17/17 at 1440x900, 390x844, and 320x700; features page 49/49 at the same widths. Every anchor resolves, the hero image loads, and there are no console or page errors. Inspector, copy fallback, reconnect, initial error plus retry, keyboard cycling, and the mobile sheet were exercised.
-- Server checks: `tsc` clean, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, and a read-only static path with traversal protection.
+- Dashboard payload: 120,620 bytes raw and 35,457 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 125,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
+- The `/features` page is a separate static page. It loads one local WebP screenshot and does not load the dashboard scripts.
+- The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed.
+- Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, and the room dissolves when the subagents finish.
+- Rename is server-backed: `POST /api/rename`, atomic alias persistence outside the repository, duplicate-name rejection, and a native dialog with a mobile bottom sheet.
+- Browser checks: 1440x900, 390x844, and 320x700, no horizontal overflow, no page or console errors. Inspector, task tags, team context, rename save/reset/cancel, focus restore, keyboard cycling, reconnect, and the mobile sheet were exercised.
+- Server checks: `tsc` clean, 9 unit tests, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, traversal protection, and rename API status codes including 409.
 
-See [`QA.md`](QA.md) for the full click-through, design gate, and known gaps. See [`CHANGELOG.md`](CHANGELOG.md) for release history.
+See [`QA.md`](QA.md) and [`docs/qa-features.md`](docs/qa-features.md) for the click-through, design gate, and known gaps. See [`CHANGELOG.md`](CHANGELOG.md) for release history and [`USAGE.md`](USAGE.md) for the resource snapshot.

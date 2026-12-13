@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#05080f">
 <meta name="color-scheme" content="dark">
 <title>Features · Herdr Space</title>
-<meta name="description" content="A live isometric floor plan for Herdr Core hc agents: five states, one room per workspace, one-tap attach commands, and a single-port bridge.">
+<meta name="description" content="A live isometric floor plan for Herdr Core hc agents: five states, workspace rooms, subagent war rooms, task tags, one-tap attach commands, and a single-port bridge.">
 <meta property="og:title" content="Features · Herdr Space">
-<meta property="og:description" content="See every hc agent at a glance. Rooms, states, attach commands, and a phone-ready camera.">
+<meta property="og:description" content="See every hc agent at a glance. Rooms, teams, states, tasks, attach commands, and a phone-ready camera.">
 <link rel="stylesheet" href="/features/features.css">
 </head>
 <body>
@@ -32,16 +32,16 @@
     <div class="hero-copy">
       <p class="kicker"><span class="live-dot" aria-hidden="true"></span>Reads hc 0.1.23 over its local socket</p>
       <h1 id="hero-title">Your coding agents, as a room you can read at a glance.</h1>
-      <p class="lede">Herdr Space turns the live hc terminals on your VPS into an isometric office. Each workspace gets a room. Each agent gets a desk, a lounge, and a state you can see from across the room.</p>
+      <p class="lede">Herdr Space turns the live hc terminals on your VPS into an isometric office. Each workspace gets a room. A lead that spawns subagents gets a war room. Every agent carries its current task on the floor.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="/">Open the live dashboard</a>
         <a class="btn btn-ghost" href="#states">See the five states</a>
       </div>
-      <p class="hero-note">Designed for a private tailnet. Read-only. One HTTP and WebSocket port.</p>
+      <p class="hero-note">Designed for a private tailnet. Reads hc; the only write is a display alias. One HTTP and WebSocket port.</p>
     </div>
     <figure class="hero-figure">
-      <img src="/features/office.webp" width="1200" height="750" alt="Herdr Space dashboard showing four isometric workspace rooms, agent avatars, and status counts in simulator mode." fetchpriority="high">
-      <figcaption>Simulator mode: four workspaces, nine agents, one floor.</figcaption>
+      <img src="/features/office.webp" width="1200" height="750" alt="Herdr Space dashboard showing six isometric rooms, two team rooms, task cards, agent avatars, and status counts in simulator mode." fetchpriority="high">
+      <figcaption>Simulator mode: four workspaces, team rooms, one floor.</figcaption>
     </figure>
   </section>
 
@@ -51,7 +51,7 @@
         <p class="section-label">Status, before text</p>
         <h2 id="states-title">Five states. Five poses.</h2>
       </div>
-      <p>You should not need to read a log to know where a run stands. Posture, color, and a badge carry the state first. The inspector carries the detail.</p>
+      <p>You should not need to read a log to know where a run stands. Posture, color, and the task tag carry the state first. The inspector carries the detail.</p>
     </div>
     <ol class="state-list">
       <li class="state-row" data-state="working">
@@ -66,7 +66,7 @@
         <span class="state-dot" aria-hidden="true"></span>
         <div class="state-copy">
           <h3>Needs input</h3>
-          <p>Standing beside the desk with a raised hand, an amber <span class="glyph">&excl;</span> badge, and a pulsing room edge. Impossible to miss on a phone.</p>
+          <p>Standing beside the desk with a raised hand, an amber status rail, and a pulsing room edge. Impossible to miss on a phone.</p>
         </div>
         <code class="state-code mono">blocked</code>
       </li>
@@ -74,7 +74,7 @@
         <span class="state-dot" aria-hidden="true"></span>
         <div class="state-copy">
           <h3>Idle</h3>
-          <p>Walks to the lounge, sits, and breathes. No turn in progress, but still on the floor.</p>
+          <p>Walks to the pantry, sits, and breathes. No turn in progress, but still on the floor.</p>
         </div>
         <code class="state-code mono">idle</code>
       </li>
@@ -82,7 +82,7 @@
         <span class="state-dot" aria-hidden="true"></span>
         <div class="state-copy">
           <h3>Done</h3>
-          <p>A green <span class="glyph">&check;</span> floats above the head for ten seconds, then the avatar settles into idle.</p>
+          <p>A green rail and <span class="glyph">&check;</span> mark the task tag for ten seconds, then the avatar settles into idle.</p>
         </div>
         <code class="state-code mono">done</code>
       </li>
@@ -90,19 +90,19 @@
         <span class="state-dot" aria-hidden="true"></span>
         <div class="state-copy">
           <h3>Error</h3>
-          <p>A red <span class="glyph">&times;</span> marks the same ten-second window. The inspector still holds the last task text.</p>
+          <p>A red rail and <span class="glyph">&times;</span> mark the same ten-second window. The inspector still holds the last task text.</p>
         </div>
         <code class="state-code mono">error</code>
       </li>
     </ol>
-    <p class="fine-print">Done and error are transient badges, not permanent labels. The room count and status pills stay quiet until the normalized state actually changes.</p>
+    <p class="fine-print">Done and error are transient, not permanent labels. The room card and status pills stay quiet until the normalized state actually changes.</p>
   </section>
 
   <section id="room" class="section wrap" aria-labelledby="room-title">
     <div class="section-head">
       <div>
         <p class="section-label">Spatial model</p>
-        <h2 id="room-title">The workspace is the room.</h2>
+        <h2 id="room-title">The workspace is the room. A team gets its own.</h2>
       </div>
       <p>hc already groups terminals by <code class="inline-code mono">herdr.space</code>. Herdr Space makes that grouping physical, so a glance tells you which project needs you.</p>
     </div>
@@ -111,8 +111,9 @@
         <ul class="plain-list">
           <li><strong>Stable layout.</strong> Rooms are ordered by name, not activity. A new status does not make the floor jump.</li>
           <li><strong>Desks, not grid cells.</strong> A working agent gets a desk. Extra agents stand at the edge instead of overlapping.</li>
-          <li><strong>A lounge for idle.</strong> Idle agents walk to the rug and breathe. The working desks stay clear.</li>
-          <li><strong>Labels that survive.</strong> The room plate carries the workspace name. The inspector holds the full path and attach command.</li>
+          <li><strong>A pantry for idle.</strong> Idle agents walk to the counter and stools. The working desks stay clear.</li>
+          <li><strong>Labels that survive.</strong> The room plate carries the workspace name, the room type, and the top active task. The inspector holds the full path and attach command.</li>
+          <li><strong>Teams move together.</strong> A lead with visible subagents moves into a war room at <code class="inline-code mono">workspace / lead</code>. The room dissolves when the team finishes.</li>
         </ul>
       </div>
       <figure class="inspector-figure">
@@ -161,7 +162,7 @@
       <li>
         <p class="flow-step mono">Bridge</p>
         <p class="flow-name mono">adapter</p>
-        <p>A 1.5s drift poll, normalized rooms and agents, a state diff.</p>
+        <p>A 1.5s drift poll, normalized workspace and team rooms, observed OpenCode subagents, a state diff.</p>
       </li>
       <li>
         <p class="flow-step mono">Transport</p>
@@ -175,9 +176,9 @@
       </li>
     </ol>
     <dl class="specs">
-      <div><dt>Frontend</dt><dd>One canvas. No WebGL, no Three.js, under 100KB for the dashboard.</dd></div>
+      <div><dt>Frontend</dt><dd>One canvas. No WebGL, no Three.js, under 125KB raw and 40KB gzip for the dashboard.</dd></div>
       <div><dt>Transport</dt><dd>Single port 7420 over Tailscale. No CORS, no second service.</dd></div>
-      <div><dt>Access</dt><dd>Read-only. The browser never sends keys or kills terminals.</dd></div>
+      <div><dt>Access</dt><dd>Reads hc. The browser never sends keys or kills terminals. Rename writes only a local display alias.</dd></div>
       <div><dt>Fallback</dt><dd>If hc is missing, the bridge stays up with an empty floor and retries.</dd></div>
     </dl>
   </section>

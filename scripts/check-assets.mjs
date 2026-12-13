@@ -8,6 +8,7 @@
 
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -26,13 +27,24 @@ const COPY_FILES = [
   "public/app.js",
   "public/features/index.html",
   "public/features/features.css",
+  "src/iso-engine.js",
+  "src/app.js",
   "README.md",
   "DESIGN.md",
   "AGENTS.md",
   "QA.md",
+  "CHANGELOG.md",
+  "USAGE.md",
+  "docs/feature-contract.md",
+  "docs/design-subagent-rooms.md",
+  "docs/copy-subagent-rooms.md",
+  "docs/scene-art-direction.md",
+  "docs/design-review.md",
+  "docs/qa-features.md",
 ];
 
-const DASHBOARD_BUDGET = 100_000;
+const DASHBOARD_BUDGET = 125_000;
+const DASHBOARD_GZIP_BUDGET = 40_000;
 
 async function sizeOf(file) {
   const info = await stat(path.join(ROOT, file));
@@ -46,16 +58,26 @@ function format(bytes) {
 
 let failed = false;
 let total = 0;
+const dashboardText = [];
 for (const file of DASHBOARD) {
   const bytes = await sizeOf(file);
   total += bytes;
+  dashboardText.push(await readFile(path.join(ROOT, file), "utf8"));
   console.log(`${file.padEnd(26)} ${format(bytes)}`);
 }
+const totalGzip = gzipSync(dashboardText.join("\n")).byteLength;
 console.log(`${"dashboard total".padEnd(26)} ${format(total)}`);
+console.log(`${"dashboard gzip".padEnd(26)} ${format(totalGzip)}`);
 
 if (total > DASHBOARD_BUDGET) {
   console.error(
     `check-assets: dashboard is ${format(total)}, over the ${format(DASHBOARD_BUDGET)} budget by ${format(total - DASHBOARD_BUDGET)}`,
+  );
+  failed = true;
+}
+if (totalGzip > DASHBOARD_GZIP_BUDGET) {
+  console.error(
+    `check-assets: dashboard gzip is ${format(totalGzip)}, over the ${format(DASHBOARD_GZIP_BUDGET)} budget by ${format(totalGzip - DASHBOARD_GZIP_BUDGET)}`,
   );
   failed = true;
 }
@@ -82,5 +104,5 @@ if (/<script\b/i.test(featuresHtml)) {
 
 if (failed) process.exit(1);
 console.log(
-  `check-assets: PASS, dashboard ${format(total)} of ${format(DASHBOARD_BUDGET)}`,
+  `check-assets: PASS, dashboard ${format(total)} of ${format(DASHBOARD_BUDGET)} raw, ${format(totalGzip)} of ${format(DASHBOARD_GZIP_BUDGET)} gzip`,
 );

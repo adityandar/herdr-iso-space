@@ -7,13 +7,19 @@
 /** The five visual states the isometric engine knows how to animate. */
 export type AgentStatus = "working" | "blocked" | "idle" | "done" | "error";
 
-/** One hc terminal / pane, normalized for the office renderer. */
+/** A normal workspace room or a room owned by a lead terminal and its team. */
+export type RoomKind = "workspace" | "team";
+
+/** Interior style the engine draws for a room. Team rooms are war rooms. */
+export type RoomArchetype = "office" | "lab" | "studio" | "library" | "war-room";
+
+/** One hc terminal or OpenCode subagent, normalized for the office renderer. */
 export interface Agent {
-  /** Stable hc address, e.g. "t11". Used as the engine identity key. */
+  /** Stable identity: hc address ("t11") or OpenCode session id ("ses_..."). */
   id: string;
-  /** Short human name, e.g. "opencode · t11". */
+  /** Display name: the alias when set, otherwise originalName. */
   name: string;
-  /** Role / program label, e.g. "OpenCode", "Claude Code", "Shell". */
+  /** Role / program label, e.g. "OpenCode", "Claude Code", "Shell", "General". */
   role: string;
   status: AgentStatus;
   /** Latest task title or output snippet. Never empty. */
@@ -30,17 +36,45 @@ export interface Agent {
   progress: number | null;
   /** Remote hc machine name ("machine/address") or null for local. */
   machine: string | null;
+  /** status.msg for terminals, null when the status has no detail. */
+  taskDetail: string | null;
+  /** Blocked reason kind: permission, question or auth. */
+  taskKind: string | null;
+  /** Parent agent id, null for a root terminal. */
+  parentId: string | null;
+  /** 0 for a terminal, 1..4 for a subagent. */
+  depth: number;
+  /** OpenCode session backing this agent, when known. */
+  sessionId: string | null;
+  /** True for a descendant session, false for an hc terminal. */
+  isSubagent: boolean;
+  /** True when this terminal owns a team room. */
+  isLead: boolean;
+  /** Visible descendants for a lead, 0 otherwise. */
+  subagentCount: number;
+  /** Epoch ms used for ordering inside a team room. */
+  updatedMs: number;
+  /** User-set display name, or null. */
+  alias: string | null;
+  /** Name before any alias was applied. */
+  originalName: string;
 }
 
-/** A Herdr workspace / space, rendered as one isometric room pod. */
+/** A Herdr workspace or a team room, rendered as one isometric room pod. */
 export interface Workspace {
-  /** Stable id: herdr.space label when present, else a slug of the name. */
+  /** Stable id: herdr.space label / workspace slug, or "team:<terminal id>". */
   id: string;
-  /** Display name, e.g. "katalogin-backend". */
+  /** Display name, e.g. "katalogin-backend" or "katalogin-backend / t11". */
   name: string;
   /** Best-known working directory for the room label. */
   path: string;
-  /** Agents in this workspace, working/blocked first then done/error/idle. */
+  /** Workspace room or team room. */
+  kind: RoomKind;
+  /** Interior style, chosen from the room name by the server. */
+  archetype: RoomArchetype;
+  /** Lead terminal id for team rooms, null for workspace rooms. */
+  parentAgentId: string | null;
+  /** Agents in this room, working/blocked first then done/error/idle. */
   agents: Agent[];
 }
 
@@ -110,4 +144,6 @@ export interface HcTerminal {
   reason?: string | null;
   created_ms?: number;
   pid?: number | null;
+  /** Session records keyed by OpenCode session id (hc `records`). */
+  records?: unknown;
 }

@@ -17,6 +17,7 @@ jobs:
   verify:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +43,9 @@ jobs:
 
       - name: Asset and copy budget
         run: npm run check:assets
+
+      - name: Unit tests
+        run: npm test
 
       - name: Mock WebSocket smoke test
         run: |
