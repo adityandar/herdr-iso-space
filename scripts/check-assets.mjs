@@ -6,7 +6,7 @@
  * Tailscale link. The features page is a separate static asset set.
  */
 
-import { readFile, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -41,10 +41,28 @@ const COPY_FILES = [
   "docs/scene-art-direction.md",
   "docs/design-review.md",
   "docs/qa-features.md",
+  "docs/theme-contract.md",
+  "docs/theme-ui-spec.md",
+  "docs/theme-art-direction.md",
+  "docs/theme-art-direction-detail.md",
+  "docs/qa-themes.md",
 ];
 
-const DASHBOARD_BUDGET = 132_000;
-const DASHBOARD_GZIP_BUDGET = 40_000;
+const DASHBOARD_BUDGET = 150_000;
+const DASHBOARD_GZIP_BUDGET = 47_000;
+const THEME_BUDGET = 8_000;
+const THEME_GZIP_BUDGET = 4_000;
+
+async function optionalDirFiles(directory, suffix) {
+  try {
+    return (await readdir(path.join(ROOT, directory)))
+      .filter((file) => file.endsWith(suffix))
+      .sort()
+      .map((file) => `${directory}/${file}`);
+  } catch {
+    return [];
+  }
+}
 
 async function sizeOf(file) {
   const info = await stat(path.join(ROOT, file));
@@ -82,6 +100,10 @@ if (totalGzip > DASHBOARD_GZIP_BUDGET) {
   failed = true;
 }
 
+const themeFiles = await optionalDirFiles("public/themes", ".js");
+COPY_FILES.push(...(await optionalDirFiles("src/themes", ".js")));
+COPY_FILES.push(...themeFiles);
+
 for (const file of COPY_FILES) {
   const text = await readFile(path.join(ROOT, file), "utf8");
   const lines = text.split("\n");
@@ -91,6 +113,61 @@ for (const file of COPY_FILES) {
       failed = true;
     }
   }
+}
+
+let themeGzipTotal = 0;
+for (const file of themeFiles) {
+  const bytes = await sizeOf(file);
+  const gzip = gzipSync(await readFile(path.join(ROOT, file))).byteLength;
+  themeGzipTotal += gzip;
+  console.log(`${file.padEnd(26)} ${format(bytes)} raw, ${format(gzip)} gzip, lazy`);
+  if (bytes > THEME_BUDGET) {
+    console.error(
+      `check-assets: ${file} is ${format(bytes)}, over the ${format(THEME_BUDGET)} theme budget`,
+    );
+    failed = true;
+  }
+  if (gzip > THEME_GZIP_BUDGET) {
+    console.error(
+      `check-assets: ${file} gzip is ${format(gzip)}, over the ${format(THEME_GZIP_BUDGET)} theme gzip budget`,
+    );
+    failed = true;
+  }
+}
+if (themeFiles.length > 0) {
+  console.log(
+    `${"themes selected total".padEnd(26)} one pack at a time, ${format(themeGzipTotal)} if all four were loaded`,
+  );
+}
+
+const expectedThemes = ["night", "blueprint", "ember", "paper"];
+const presentThemes = new Set(
+  themeFiles.map((file) => path.basename(file, ".js")),
+);
+for (const key of expectedThemes) {
+  if (!presentThemes.has(key)) {
+    console.error(`check-assets: missing theme pack ${key}`);
+    failed = true;
+  }
+}
+const sourceThemes = new Set(
+  (await optionalDirFiles("src/themes", ".js")).map((file) =>
+    path.basename(file, ".js"),
+  ),
+);
+for (const key of expectedThemes) {
+  if (!sourceThemes.has(key)) {
+    console.error(`check-assets: missing theme source ${key}`);
+    failed = true;
+  }
+}
+
+const dashboardHtml = await readFile(path.join(ROOT, "public/index.html"), "utf8");
+if (/<script[^>]+src=["'][^"']*themes\//i.test(dashboardHtml)) {
+  console.error(
+    "check-assets: public/index.html must not load theme packs statically",
+  );
+  failed = true;
 }
 
 const featuresHtml = await readFile(

@@ -963,7 +963,7 @@ styles.css      18,819
 iso-engine.js   44,740
 app.js          29,769
 total           99,715
-limit          132,000
+limit          138,000
 headroom        25,285
 ```
 
@@ -1100,7 +1100,7 @@ or the team count. Those are the identity and the contract.
 - [ ] Sign, bubble, name, and meta text meet WCAG AA against their actual fill.
 - [ ] Status is never color-only; pose, glyph, and position also carry it.
 - [ ] Focus visible on the canvas and HUD. Escape still closes the inspector.
-- [ ] Dashboard total stays at or below 132,000 bytes. Features page stays
+- [ ] Dashboard total stays at or below 138,000 bytes. Features page stays
       JavaScript-free.
 
 ### 9.8 Screenshot handoff

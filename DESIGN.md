@@ -27,6 +27,9 @@ The product is not a marketing page. It is a live control surface. The office is
 - The floor has three zoom tiers. Overview (`z < 0.85`) shows one room card per room with name, counts, and the top active task. Floor (`0.85..1.25`) shows flat agent tags: status rail, display name, current task. Close (`z >= 1.25`) widens the tag. There is no speech-bubble tail, uppercase header, or separate nameplate.
 - A team room uses the war-room interior. The lead sits at the table head; subagents take the remaining seats. Depth is shown by tag indent and the room card counts, not by nested pods. The war room footprint and seat ring follow the same nook, floor, and wing tiers as a workspace, so a large team gets an open table rather than a crowded one.
 - A team room is a connected wing of its base office. Desktop places it to the right with a walkway; narrow screens place it below. The base space name is painted on the room wall, including on the wing.
+- Four themes: Night, Blueprint, Ember, and Paper. Night is the default ink navy. Blueprint is an ink-blue drafting grid. Ember is a charcoal workshop with copper and smoked wood. Paper is a fully light editorial studio with ink text and a cool blue interaction accent.
+- Themes are lazy. The top bar trigger opens a native dialog with four three-band swatches. Only the selected pack is fetched; switching back uses the in-memory copy. The selected key persists. A failed pack keeps the previous theme.
+- Theme packs own CSS tokens and scene tokens. The core ships Night defaults and theme infrastructure, not all palettes. Status colors remain functional; signal accent is interaction only.
 - The room card count line names the interior and size, for example `office · nook · 2 agents` or `wing · 1 parent · 5 subagents`. The tier is never inferred from the room name.
 - A visually hidden agent list gives screen-reader and keyboard users access to every agent. The canvas is focusable and supports arrow pan, `+`/`-` zoom, `0` fit, `[`/`]` cycle agents.
 - A small `Features` link sits at the end of the top bar on desktop and points at `/features`. It is hidden on mobile to keep the HUD compact.
@@ -97,6 +100,8 @@ The engine also reads `Workspace.kind`, `Workspace.archetype`, `Workspace.parent
 - Each size is readable at fit-all: a nook is visibly smaller and warmer, a floor is the original pod, and a wing is larger, cooler, taller, and carries the open lounge edge.
 - Room cards show the top active task and never invent a task when none exists.
 - Team rooms appear only with a live descendant, keep the lead at the table head, and dissolve when the team finishes.
+- Each of the four themes is distinct at fit-all and close zoom. Paper is genuinely light across page, canvas, tags, cards, inspector, and rename dialog.
+- Theme switching requests only the chosen pack, and switching back makes no request.
 - No horizontal overflow at 320px width; tap targets at least 44px.
 - All text meets WCAG AA against its actual background.
 - Focus visible on every control; Escape closes the inspector.

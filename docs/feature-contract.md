@@ -152,6 +152,6 @@ archetypes. Keep four base workspaces and add subagents in `atlas-ops` and
 
 ## Budget
 
-The dashboard total may grow to at most 132,000 bytes raw and 40,000 bytes gzip. Update
+The dashboard total may grow to at most 150,000 bytes raw and 47,000 bytes gzip. Update
 `scripts/check-assets.mjs`, README, AGENTS.md, and DESIGN.md in the same
 change. The features page stays JavaScript-free.

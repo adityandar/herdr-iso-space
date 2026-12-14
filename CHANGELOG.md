@@ -4,6 +4,29 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-14
+
+### Added
+
+- Four selectable themes: Night, Blueprint, Ember, and Paper.
+- Four lazy-loaded packs under `public/themes/`, generated from
+  `src/themes/`. The browser fetches only the selected pack; switching back
+  uses the in-memory copy.
+- Theme picker in the top bar with four preview swatches, a native dialog,
+  loading and failure states, persistence, and focus return.
+- Engine theme registry: `IsoSpace.registerTheme`, `getTheme`, and
+  `engine.setTheme`. Room palettes, tier tints, surfaces, patterns, vignette,
+  tags, cards, signs, connectors, selection, and status colors follow the pack.
+- Paper light theme with its own palette, status colors, wall treatment, and
+  stone floor; Blueprint uses a drafting grid, Ember uses planks.
+
+### Changed
+
+- Core dashboard budget is 150,000 raw and 47,000 gzip. Each generated theme
+  pack is capped at 8,000 raw and 4,000 gzip.
+- Initial network cost is the core plus exactly one theme pack.
+- Dashboard assets and theme URLs carry `v=1.4.0`; the meta version is 1.4.0.
+
 ## [1.3.1] - 2026-12-14
 
 ### Fixed
