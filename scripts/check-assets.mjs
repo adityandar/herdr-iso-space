@@ -45,6 +45,7 @@ const COPY_FILES = [
   "docs/theme-ui-spec.md",
   "docs/theme-art-direction.md",
   "docs/theme-art-direction-detail.md",
+  "docs/qa-themes.md",
 ];
 
 const DASHBOARD_BUDGET = 150_000;

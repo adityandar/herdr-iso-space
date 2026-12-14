@@ -48,7 +48,7 @@ button { font: inherit; }
 .btn-secondary:hover:not(:disabled) { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 7%, transparent); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
 .btn-primary { color: var(--cyan-ink); background: var(--cyan); border-color: var(--cyan); }
 .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--cyan) 84%, var(--paper)); border-color: color-mix(in srgb, var(--cyan) 84%, var(--paper)); }
-.btn-primary:focus-visible { outline-color: var(--paper); }
+.btn-primary:focus-visible { outline-color: var(--cyan-ink); }
 .btn-small { min-height: 32px; padding: 0 10px; font-size: 12px; }
 #controls { position: fixed; z-index: 15; bottom: calc(16px + env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 12px; transition: opacity 0.18s ease, visibility 0.18s ease; }
 .theme-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; height: 32px; padding: 0 9px; color: var(--paper-dim); font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; background: color-mix(in srgb, var(--paper) 4%, transparent); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }

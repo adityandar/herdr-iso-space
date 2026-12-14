@@ -29,7 +29,7 @@ fonts. Never edit `public/themes/` by hand.
     label: "Blueprint",
     description: "Drafting grid, ink blue, white linework.",
     colorScheme: "dark",
-    preview: { bg: "#081421", surface: "#12283d", accent: "#9bd7ff" },
+    preview: ["#081421", "#12283d", "#9bd7ff"],
     css: { /* CSS custom properties */ },
     scene: { /* engine tokens */ }
   });
