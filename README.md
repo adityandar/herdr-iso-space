@@ -301,7 +301,7 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions, the OpenCode session database, and the built-in mock. No application auth, no frontend framework, no runtime frontend dependencies.
 
-- Dashboard payload: 130,054 bytes raw and 38,592 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 132,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
+- Dashboard payload: 130,124 bytes raw and 38,613 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 132,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
 - The `/features` page is a separate static page. It loads one local WebP screenshot and does not load the dashboard scripts.
 - The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed. Rooms grow from nook to floor to wing as the crew grows, and each size carries its own palette and props.
 - Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, the war room sizes itself to the team, and the room dissolves when the subagents finish.

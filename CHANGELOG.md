@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-14
+
+### Fixed
+
+- Dashboard assets now carry `?v=1.3.1`, and the page exposes
+  `<meta name="herdr-version">`. A normal reload can no longer keep an old
+  engine or client after a deploy.
+- The features stylesheet and screenshot use the same version query.
+
 ## [1.3.0] - 2026-12-14
 
 ### Added
