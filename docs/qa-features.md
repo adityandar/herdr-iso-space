@@ -356,3 +356,17 @@ wings.
 
 Gate for 1.3.0: **PASS**. The real-display 60fps retest remains the only
 carried note.
+
+## 14. Follow-up 1.3.1: cache-busted assets
+
+Scope: the Tailscale endpoint already served the new build, but a long-lived browser tab could keep the old engine in memory. Asset URLs now carry `?v=1.3.1`, and the dashboard exposes `<meta name="herdr-version" content="1.3.1">`.
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` | PASS, 9/9 unit tests |
+| `npm run check:assets` | PASS, 130,124 of 132,000 raw and 38,613 of 40,000 gzip |
+| Tailscale endpoint | `http://100.102.251.66:7420` returns the same page hash as localhost |
+| Version marker | `meta[name=herdr-version]` reads `1.3.1` at 1440 and 320 |
+| Asset query | `iso-engine.js?v=1.3.1` returns 200 from the same server |
+| Features page | CSS and WebP use the version query; image loads at 1200x750; no overflow or page errors |
+| Browsers | 1440x900 and 320x700: no overflow, no console or page errors |
