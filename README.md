@@ -33,7 +33,7 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 - Five interiors: office, lab, studio, library, and war room. Each has its own desks, pantry, meeting nook, wall treatment, props, and rug so a room reads as a place before you read the label.
 - One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber status rail, and a pulsing room edge. Idle agents walk to the pantry and breathe. Done and error mark the task tag for ten seconds, then settle to idle.
 - Task visibility at three zoom tiers: room cards show the top active task at overview, collision-managed agent tags show display name and task when zoomed in, and close zoom widens them. Idle agents never get an invented task.
-- Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. Subagents take seats around the table. The room dissolves when the team finishes.
+- Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. The wing is attached to its base office with a walkway, and both rooms paint the space name on the wall. Subagents take seats around the table. The room dissolves when the team finishes.
 - Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room and team counts, and Working / Needs input / Idle counts.
 - Inspector: workspace, path, agent id, role, the full current task with detail and kind, turn, relative last-active time, progress, team context, subagent list, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`. `Rename` opens a dialog or mobile bottom sheet and persists a display alias on the server.
 - Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
@@ -118,6 +118,8 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
       "path": "/home/user/projects/katalogin",
       "kind": "workspace",
       "archetype": "lab",
+      "spaceId": "sp229d883dab24b56b1af1b65762465733",
+      "spaceName": "katalogin-backend",
       "parentAgentId": null,
       "agents": [
         {
@@ -152,6 +154,8 @@ The WebSocket endpoint is `/ws` on the same port. `GET /health` returns a small 
       "path": "/home/user/projects/sellercatalog",
       "kind": "team",
       "archetype": "war-room",
+      "spaceId": "sp229d883dab24b56b1af1b65762465733",
+      "spaceName": "sellercatalog",
       "parentAgentId": "t15",
       "agents": [
         {
@@ -297,7 +301,7 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions, the OpenCode session database, and the built-in mock. No application auth, no frontend framework, no runtime frontend dependencies.
 
-- Dashboard payload: 120,620 bytes raw and 35,457 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 125,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
+- Dashboard payload: 124,014 bytes raw and 36,475 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 125,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
 - The `/features` page is a separate static page. It loads one local WebP screenshot and does not load the dashboard scripts.
 - The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed.
 - Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, and the room dissolves when the subagents finish.

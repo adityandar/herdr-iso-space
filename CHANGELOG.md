@@ -4,6 +4,24 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- Team rooms are now connected wings of their base office. Desktop places the
+  wing to the right with a lit walkway; phones place it below with a vertical
+  walkway.
+- Every room paints its base space name on the back wall. A team wing carries
+  the base office name, not the composed team label.
+- `Workspace.spaceId` and `Workspace.spaceName` in the shared contract.
+
+### Changed
+
+- Room packing is cluster-based: a base room and its teams stay together in
+  reading order, and connected wings take their own row when needed.
+- Dashboard budget after this feature is 124,014 of 125,000 raw bytes and
+  36,475 of 40,000 gzip.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

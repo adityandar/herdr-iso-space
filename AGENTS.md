@@ -50,6 +50,7 @@ npm run test:ws -- ws://127.0.0.1:7420/ws --messages 3
 - Edit `src/iso-engine.js` and `src/app.js`, then run `npm run build`. `public/iso-engine.js` and `public/app.js` are generated. Do not reformat generated files.
 - The `/features` page is a separate static asset set. Keep it JavaScript-free, use the same tokens, and keep its one screenshot honest (simulator mode or a real live capture).
 - A room is either `workspace` or `team`. A team room is `<workspace> / <lead>`, contains the lead plus visible descendants, and never leaves an empty base pod. The parent is removed from the base room.
+- `Workspace.spaceId` and `spaceName` identify the base office. The engine clusters a team room next to its base room and draws a walkway between them. Both pods paint `spaceName` on the wall. On narrow screens the wing goes below the base room.
 - Rename aliases are server state. Use `POST /api/rename`, enforce 1 to 32 characters, same-origin, and no name collisions. Never replace this with localStorage.
 - `server/index.ts` maps `/features` and `/features/` to `public/features/index.html`; add MIME types for any new asset format.
 - No em dash characters in UI copy, comments, or docs.
