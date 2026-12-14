@@ -46,11 +46,13 @@ npm run test:ws -- ws://127.0.0.1:7420/ws --messages 3
 
 ## Conventions
 
-- Do not add runtime frontend dependencies or web fonts. Terser is a build-only dev dependency because the engine and client are shipped minified. Keep the dashboard payload (`public/index.html`, `public/styles.css`, `public/iso-engine.js`, `public/app.js`) under 125,000 bytes raw and 40,000 bytes gzip. Check with `npm run check:assets`.
+- Do not add runtime frontend dependencies or web fonts. Terser is a build-only dev dependency because the engine and client are shipped minified. Keep the dashboard payload (`public/index.html`, `public/styles.css`, `public/iso-engine.js`, `public/app.js`) under 132,000 bytes raw and 40,000 bytes gzip. Check with `npm run check:assets`.
 - Edit `src/iso-engine.js` and `src/app.js`, then run `npm run build`. `public/iso-engine.js` and `public/app.js` are generated. Do not reformat generated files.
 - The `/features` page is a separate static asset set. Keep it JavaScript-free, use the same tokens, and keep its one screenshot honest (simulator mode or a real live capture).
 - A room is either `workspace` or `team`. A team room is `<workspace> / <lead>`, contains the lead plus visible descendants, and never leaves an empty base pod. The parent is removed from the base room.
 - `Workspace.spaceId` and `spaceName` identify the base office. The engine clusters a team room next to its base room and draws a walkway between them. Both pods paint `spaceName` on the wall. On narrow screens the wing goes below the base room.
+- Room size is derived on the client from the crew: `nook` for 1 to 2 agents, `floor` for 3 to 6, `wing` for 7 or more. Team rooms use `1 + subagentCount` so a hidden descendant does not shrink the war room. Size plans live in `SIZES` and `WING_EXTRA` in `src/iso-engine.js`; positions are authored in the base 11 x 9 tile space and mapped by `buildPlan`. Pod corners, cache bounds, hit testing, labels, and walking targets all come from `room.plan`, so never reintroduce fixed 280 px or 9.55 tile coordinates.
+- Each size owns a theme: nook is warm, low, and compact with a floor lamp; floor keeps the neutral kit; wing is cooler, taller, adds a wall panel, plants, an armchair, and extra desks. Keep status colors functional; only the decorative room accent shifts.
 - Rename aliases are server state. Use `POST /api/rename`, enforce 1 to 32 characters, same-origin, and no name collisions. Never replace this with localStorage.
 - `server/index.ts` maps `/features` and `/features/` to `public/features/index.html`; add MIME types for any new asset format.
 - No em dash characters in UI copy, comments, or docs.

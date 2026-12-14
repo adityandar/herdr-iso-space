@@ -29,11 +29,11 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 
 ## What it shows
 
-- One raised isometric room per workspace, arranged in a stable grid. Room cards carry the workspace name, the interior type, agent counts, and the top active task.
-- Five interiors: office, lab, studio, library, and war room. Each has its own desks, pantry, meeting nook, wall treatment, props, and rug so a room reads as a place before you read the label.
+- One raised isometric room per workspace, sized to the crew: `nook` for 1 to 2 agents, `floor` for 3 to 6, and `wing` for 7 or more. The room card carries the workspace name, interior, size, agent counts, and the top active task.
+- Five interiors: office, lab, studio, library, and war room. Each has its own desks, pantry, meeting nook, wall treatment, props, and rug so a room reads as a place before you read the label. Each size also has a theme: the nook is warm and compact with a low wall and one lamp, the floor keeps the original neutral kit, and the wing is cooler and taller with a second shelf, lounge edge, and extra desks.
 - One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber status rail, and a pulsing room edge. Idle agents walk to the pantry and breathe. Done and error mark the task tag for ten seconds, then settle to idle.
 - Task visibility at three zoom tiers: room cards show the top active task at overview, collision-managed agent tags show display name and task when zoomed in, and close zoom widens them. Idle agents never get an invented task.
-- Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. The wing is attached to its base office with a walkway, and both rooms paint the space name on the wall. Subagents take seats around the table. The room dissolves when the team finishes.
+- Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. The wing is attached to its base office with a walkway, and both rooms paint the space name on the wall. Subagents take seats around the table. A larger team grows the war room from nook to wing. The room dissolves when the team finishes.
 - Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room and team counts, and Working / Needs input / Idle counts.
 - Inspector: workspace, path, agent id, role, the full current task with detail and kind, turn, relative last-active time, progress, team context, subagent list, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`. `Rename` opens a dialog or mobile bottom sheet and persists a display alias on the server.
 - Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
@@ -301,10 +301,10 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions, the OpenCode session database, and the built-in mock. No application auth, no frontend framework, no runtime frontend dependencies.
 
-- Dashboard payload: 124,014 bytes raw and 36,475 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 125,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
+- Dashboard payload: 130,054 bytes raw and 38,592 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 132,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
 - The `/features` page is a separate static page. It loads one local WebP screenshot and does not load the dashboard scripts.
-- The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed.
-- Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, and the room dissolves when the subagents finish.
+- The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed. Rooms grow from nook to floor to wing as the crew grows, and each size carries its own palette and props.
+- Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, the war room sizes itself to the team, and the room dissolves when the subagents finish.
 - Rename is server-backed: `POST /api/rename`, atomic alias persistence outside the repository, duplicate-name rejection, and a native dialog with a mobile bottom sheet.
 - Browser checks: 1440x900, 390x844, and 320x700, no horizontal overflow, no page or console errors. Inspector, task tags, team context, rename save/reset/cancel, focus restore, keyboard cycling, reconnect, and the mobile sheet were exercised.
 - Server checks: `tsc` clean, 9 unit tests, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, traversal protection, and rename API status codes including 409.

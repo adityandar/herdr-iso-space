@@ -16,6 +16,7 @@ The product is not a marketing page. It is a live control surface. The office is
 - **Flat isometric shading, not gradients.** Room surfaces use two or three flat tones to read as 3D. A soft vignette grounds the scene. No blue-purple gradient, no glowing orbs, no dot-grid background, no neon everywhere.
 - **Motion is state, not decoration.** Typing, walking to the lounge, pulsing blocked alerts, and 10-second done/error badges all communicate real agent state. Camera easing exists to preserve spatial orientation. Nothing animates just to fill time.
 - **Identity motif: the raised isometric room pod with a thin signal edge.** Repeated for every workspace. Rooms are the product's unit of meaning.
+- **Size is meaning.** A room grows with its crew: `nook` for 1 to 2 agents, `floor` for 3 to 6, and `wing` for 7 or more. Each size has its own theme without changing the functional palette: the nook is warm, low, and compact with one lamp; the floor keeps the neutral kit; the wing is cooler and taller with an open lounge edge, extra desks, and a second wall panel.
 
 ## Layout
 
@@ -24,8 +25,9 @@ The product is not a marketing page. It is a live control surface. The office is
 - Bottom-left camera controls: `Fit all` plus a short interaction hint. On mobile the hint shrinks to one line.
 - Inspector: right-side glass panel on desktop (340px), bottom sheet on mobile (max 68dvh), dismissible. It is the only elevated surface. Rename uses a native dialog on desktop that becomes a bottom sheet on mobile.
 - The floor has three zoom tiers. Overview (`z < 0.85`) shows one room card per room with name, counts, and the top active task. Floor (`0.85..1.25`) shows flat agent tags: status rail, display name, current task. Close (`z >= 1.25`) widens the tag. There is no speech-bubble tail, uppercase header, or separate nameplate.
-- A team room uses the war-room interior. The lead sits at the table head; subagents take the remaining seats. Depth is shown by tag indent and the room card counts, not by nested pods.
+- A team room uses the war-room interior. The lead sits at the table head; subagents take the remaining seats. Depth is shown by tag indent and the room card counts, not by nested pods. The war room footprint and seat ring follow the same nook, floor, and wing tiers as a workspace, so a large team gets an open table rather than a crowded one.
 - A team room is a connected wing of its base office. Desktop places it to the right with a walkway; narrow screens place it below. The base space name is painted on the room wall, including on the wing.
+- The room card count line names the interior and size, for example `office · nook · 2 agents` or `wing · 1 parent · 5 subagents`. The tier is never inferred from the room name.
 - A visually hidden agent list gives screen-reader and keyboard users access to every agent. The canvas is focusable and supports arrow pan, `+`/`-` zoom, `0` fit, `[`/`]` cycle agents.
 - A small `Features` link sits at the end of the top bar on desktop and points at `/features`. It is hidden on mobile to keep the HUD compact.
 
@@ -92,6 +94,7 @@ The engine also reads `Workspace.kind`, `Workspace.archetype`, `Workspace.parent
 - 60fps desktop, throttled to 15fps when `document.hidden`; no layout shift.
 - Working, blocked, idle, done, and error are visually distinct at a glance.
 - Each archetype is readable at fit-all without its label: office desk pod, lab bench row and racks, studio drawing desks and worktable, library tall shelves, war-room table and whiteboard.
+- Each size is readable at fit-all: a nook is visibly smaller and warmer, a floor is the original pod, and a wing is larger, cooler, taller, and carries the open lounge edge.
 - Room cards show the top active task and never invent a task when none exists.
 - Team rooms appear only with a live descendant, keep the lead at the table head, and dissolve when the team finishes.
 - No horizontal overflow at 320px width; tap targets at least 44px.

@@ -43,7 +43,7 @@ const COPY_FILES = [
   "docs/qa-features.md",
 ];
 
-const DASHBOARD_BUDGET = 125_000;
+const DASHBOARD_BUDGET = 132_000;
 const DASHBOARD_GZIP_BUDGET = 40_000;
 
 async function sizeOf(file) {

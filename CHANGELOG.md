@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-14
+
+### Added
+
+- Rooms now size themselves to the crew: `nook` for 1 to 2 agents,
+  `floor` for 3 to 6, and `wing` for 7 or more. The room card names the
+  interior and the size, for example `office · nook · 2 agents`.
+- Each size carries its own theme. The nook is warm, low, and compact with a
+  floor lamp; the floor keeps the original kit; the wing is cooler and taller
+  with a wall panel, a lounge edge, extra plants, and extra desks.
+- Team war rooms follow the same tiers, adding four more seats and a wider
+  table on the wing.
+
+### Changed
+
+- Room pod geometry, cache bounds, walkways, hit testing, labels, and agent
+  walking targets are derived from the room plan instead of fixed coordinates.
+- The dashboard raw budget moves from 125,000 to 132,000 bytes to fit the three
+  size plans. Current payload is 130,054 bytes raw and 38,592 bytes gzip, still
+  inside the 40,000-byte gzip limit.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

@@ -245,6 +245,144 @@
             accent: "#8a5a52"
         }
     };
+    // Rooms grow with the crew. A nook is a warm two-seat corner, the floor is
+    // the original pod, and a wing adds an open edge for larger workspaces and
+    // teams. Footprints stay on the same tile grid, so the props keep their size.
+    var SIZE_BASE = {
+        minX: .75,
+        maxX: 10.25,
+        minY: .75,
+        maxY: 8.25,
+        margin: .75
+    };
+    var SIZES = {
+        nook: {
+            key: "nook",
+            label: "nook",
+            w: 8.8,
+            d: 7.6,
+            seats: 4,
+            wallH: 28,
+            accent: ["#c49b6d", .14],
+            floor: ["#3a2c1f", .10],
+            wall: ["#4a3a2a", .10]
+        },
+        floor: {
+            key: "floor",
+            label: "floor",
+            w: 11,
+            d: 9,
+            seats: 6,
+            wallH: 32,
+            accent: null,
+            floor: null,
+            wall: null
+        },
+        wing: {
+            key: "wing",
+            label: "wing",
+            w: 14,
+            d: 11,
+            seats: 12,
+            wallH: 38,
+            accent: ["#7ba6bd", .12],
+            floor: ["#1f2f3c", .12],
+            wall: ["#223240", .10]
+        }
+    };
+    // Extra seats and props that only exist on the open wing edge.
+    var WING_EXTRA = {
+        office: {
+            desks: [
+                [9.8, 2.6, 1],
+                [9.8, 4.2, 1]
+            ],
+            seats: [
+                [9.18, 1.98, 0],
+                [9.18, 3.58, 0]
+            ],
+            stands: [
+                [8.9, 7.5],
+                [9.9, 7.9],
+                [7.9, 8.0]
+            ],
+            plants: [
+                [10.05, 6.9]
+            ]
+        },
+        lab: {
+            desks: [
+                [9.8, 2.6, 1],
+                [9.8, 4.2, 1]
+            ],
+            seats: [
+                [9.18, 1.98, 0],
+                [9.18, 3.58, 0]
+            ],
+            stands: [
+                [8.9, 7.5],
+                [9.9, 7.9],
+                [7.9, 8.0]
+            ],
+            plants: [
+                [10.05, 6.9]
+            ]
+        },
+        studio: {
+            desks: [
+                [9.8, 2.2, 0],
+                [9.8, 6.6, 0]
+            ],
+            seats: [
+                [9.18, 1.58, 0],
+                [9.18, 5.98, 0]
+            ],
+            stands: [
+                [8.9, 7.5],
+                [9.9, 7.9],
+                [7.9, 8.0]
+            ],
+            plants: [
+                [10.05, 6.9]
+            ]
+        },
+        library: {
+            desks: [
+                [9.8, 2.2, 0],
+                [9.8, 4.0, 0],
+                [9.8, 6.8, 0]
+            ],
+            seats: [
+                [9.18, 1.58, 0],
+                [9.18, 3.38, 0],
+                [9.18, 6.18, 0]
+            ],
+            stands: [
+                [8.9, 7.5],
+                [9.9, 7.9],
+                [7.9, 8.0]
+            ],
+            plants: [
+                [10.05, 6.9]
+            ]
+        },
+        "war-room": {
+            seats: [
+                [2.6, 3.7, 0],
+                [7.8, 3.7, 0],
+                [2.6, 6.3, 1],
+                [7.8, 6.3, 1]
+            ],
+            stands: [
+                [8.9, 7.5],
+                [9.9, 7.9],
+                [7.9, 8.0]
+            ],
+            plants: [
+                [10.05, 6.9]
+            ]
+        }
+    };
     var ENTRANCE = [9.6, 8.2];
 
     function clamp(v, a, b) {
@@ -288,6 +426,16 @@
     function hexA(hex, a) {
         var n = parseInt(hex.slice(1), 16);
         return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"
+    }
+
+    function mixHex(a, b, t) {
+        var na = parseInt(a.slice(1), 16);
+        var nb = parseInt(b.slice(1), 16);
+        var r = Math.round((na >> 16 & 255) + ((nb >> 16 & 255) - (na >> 16 & 255)) * t);
+        var g = Math.round((na >> 8 & 255) + ((nb >> 8 & 255) - (na >> 8 & 255)) * t);
+        var bl = Math.round((na & 255) + ((nb & 255) - (na & 255)) * t);
+        function h(v) { return ("0" + v.toString(16)).slice(-2) }
+        return "#" + h(r) + h(g) + h(bl)
     }
 
     function truncate(s, n) {
@@ -441,6 +589,14 @@
             h: 0
         };
 
+        function roomSpan(room) {
+            var plan = room.plan || buildPlan(room.archetype, room.tier || "floor");
+            return {
+                w: (plan.w + plan.d) * HW,
+                h: (plan.w + plan.d) * HH
+            }
+        }
+
         function layoutRooms() {
             var byId = Object.create(null);
             var teamsBySpace = Object.create(null);
@@ -457,6 +613,9 @@
                     list.push(room)
                 }
             }
+            var narrow = W < 600;
+            var teamGap = narrow ? 104 : 90,
+                stackGap = 64;
             var clusters = [];
             var seen = Object.create(null);
             for (i = 0; i < rooms.length; i++) {
@@ -474,23 +633,45 @@
                     for (var t = 0; t < teams.length; t++) {
                         if (teams[t] !== base) visibleTeams.push(teams[t])
                     }
-                    var narrow = W < 600;
+                    var baseSpan = roomSpan(base);
+                    var teamW = 0,
+                        teamH = 0,
+                        spans = [];
+                    for (var v = 0; v < visibleTeams.length; v++) {
+                        var span = roomSpan(visibleTeams[v]);
+                        spans.push(span);
+                        teamW = Math.max(teamW, span.w);
+                        teamH += span.h;
+                        if (v > 0) teamH += stackGap
+                    }
                     clusters.push({
                         base,
                         teams: visibleTeams,
-                        width: visibleTeams.length > 0 && !narrow ? 1200 : 560,
-                        height: narrow
-                            ? 280 + visibleTeams.length * 380
-                            : 280 + Math.max(0, visibleTeams.length - 1) * 380
+                        spans,
+                        vertical: narrow,
+                        baseW: baseSpan.w,
+                        baseH: baseSpan.h,
+                        teamW,
+                        teamH,
+                        gap: teamGap,
+                        width: narrow ? Math.max(baseSpan.w, teamW) : baseSpan.w + (visibleTeams.length > 0 ? teamGap + teamW : 0),
+                        height: narrow ? baseSpan.h + (visibleTeams.length > 0 ? teamGap + teamH : 0) : Math.max(baseSpan.h, teamH)
                     });
                     seen[base.id] = true;
-                    for (var v = 0; v < visibleTeams.length; v++) seen[visibleTeams[v].id] = true
+                    for (var v2 = 0; v2 < visibleTeams.length; v2++) seen[visibleTeams[v2].id] = true
                 } else {
+                    var alone = roomSpan(room);
                     clusters.push({
                         base: room,
                         teams: [],
-                        width: 560,
-                        height: 280
+                        spans: [],
+                        vertical: narrow,
+                        baseW: alone.w,
+                        baseH: alone.h,
+                        teamW: 0,
+                        teamH: 0,
+                        width: alone.w,
+                        height: alone.h
                     });
                     seen[room.id] = true
                 }
@@ -528,17 +709,31 @@
                 for (var k = 0; k < row.clusters.length; k++) {
                     var item = row.clusters[k];
                     var baseRoom = item.base;
-                    baseRoom.ox = x + 280;
-                    baseRoom.oy = rowCenter;
-                    var narrowRow = W < 600;
-                    for (var n = 0; n < item.teams.length; n++) {
-                        var team = item.teams[n];
-                        if (narrowRow) {
-                            team.ox = baseRoom.ox;
-                            team.oy = baseRoom.oy + (n + 1) * 380
-                        } else {
-                            team.ox = baseRoom.ox + 640;
-                            team.oy = baseRoom.oy + (item.teams.length > 1 ? (n - (item.teams.length - 1) / 2) * 380 : 0)
+                    if (item.vertical) {
+                        var top = rowCenter - item.height / 2;
+                        baseRoom.ox = x + item.width / 2;
+                        baseRoom.oy = top + item.baseH / 2;
+                        var ty = top + item.baseH + (item.teams.length > 0 ? teamGap : 0);
+                        for (var n = 0; n < item.teams.length; n++) {
+                            var vteam = item.teams[n];
+                            var vspan = item.spans[n];
+                            vteam.ox = baseRoom.ox;
+                            vteam.oy = ty + vspan.h / 2;
+                            ty += vspan.h + stackGap
+                        }
+                    } else {
+                        baseRoom.ox = x + item.baseW / 2;
+                        baseRoom.oy = rowCenter;
+                        if (item.teams.length > 0) {
+                            var tx = x + item.baseW + item.gap;
+                            var ty2 = rowCenter - item.teamH / 2;
+                            for (var n2 = 0; n2 < item.teams.length; n2++) {
+                                var team = item.teams[n2];
+                                var tspan = item.spans[n2];
+                                team.ox = tx + tspan.w / 2;
+                                team.oy = ty2 + tspan.h / 2;
+                                ty2 += tspan.h + stackGap
+                            }
                         }
                     }
                     x += item.width + gapX
@@ -579,10 +774,16 @@
                 maxY = -Infinity;
             for (var i = 0; i < rooms.length; i++) {
                 var r = rooms[i];
-                if (r.ox - 304 < minX) minX = r.ox - 304;
-                if (r.ox + 304 > maxX) maxX = r.ox + 304;
-                if (r.oy - 196 < minY) minY = r.oy - 196;
-                if (r.oy + 186 > maxY) maxY = r.oy + 186
+                var b = r.plan ? r.plan.bounds : {
+                    minX: -304,
+                    maxX: 304,
+                    minY: -196,
+                    maxY: 186
+                };
+                if (r.ox + b.minX < minX) minX = r.ox + b.minX;
+                if (r.ox + b.maxX > maxX) maxX = r.ox + b.maxX;
+                if (r.oy + b.minY < minY) minY = r.oy + b.minY;
+                if (r.oy + b.maxY > maxY) maxY = r.oy + b.maxY
             }
             var padX = W < 900 ? 16 : 48,
                 padTop = W < 900 ? 84 : 64,
@@ -648,21 +849,177 @@
             return LAYOUTS[archetype] || LAYOUTS.office
         }
 
+        function tierForCount(count) {
+            if (count <= 2) return "nook";
+            if (count <= 6) return "floor";
+            return "wing"
+        }
+
+        function tierForRoom(room) {
+            var count = room.agents ? room.agents.length : 0;
+            if (room.kind === "team") {
+                count = Math.max(count, 1 + (room.subagentCount || 0))
+            }
+            return tierForCount(count)
+        }
+
+        function buildPlan(archetype, tierKey) {
+            var base = roomLayout(archetype);
+            var tier = SIZES[tierKey] || SIZES.floor;
+            var sx = (tier.w - SIZE_BASE.margin * 2) / (SIZE_BASE.maxX - SIZE_BASE.minX);
+            var sy = (tier.d - SIZE_BASE.margin * 2) / (SIZE_BASE.maxY - SIZE_BASE.minY);
+
+            function mx(v) {
+                return SIZE_BASE.margin + (v - SIZE_BASE.minX) * sx
+            }
+
+            function my(v) {
+                return SIZE_BASE.margin + (v - SIZE_BASE.minY) * sy
+            }
+
+            function pt(p) {
+                return [mx(p[0]), my(p[1]), p.length > 2 ? p[2] : 0]
+            }
+
+            function zone(r) {
+                return r ? [mx(r[0]), my(r[1]), r[2] * sx, r[3] * sy] : null
+            }
+
+            var extra = tierKey === "wing" ? WING_EXTRA[archetype] : null;
+            var desks = base.desks.map(pt);
+            var seats = base.seats ? base.seats.map(pt) : desks.map(function(d) {
+                return [d[0] - .68, d[1] - .68, 0]
+            });
+            var stands = base.stands.map(pt);
+            var plants = base.plants.map(pt);
+            if (extra) {
+                if (extra.desks) desks = desks.concat(extra.desks.map(pt));
+                if (extra.seats) seats = seats.concat(extra.seats.map(pt));
+                if (extra.stands) stands = stands.concat(extra.stands.map(pt));
+                if (extra.plants) plants = plants.concat(extra.plants.map(pt))
+            }
+            if (archetype !== "war-room") seats = seats.slice(0, tier.seats);
+            var floor = base.floor.slice();
+            var wall = base.wall;
+            var accent = base.accent;
+            if (tier.floor) {
+                floor[0] = mixHex(floor[0], tier.floor[0], tier.floor[1]);
+                floor[1] = mixHex(floor[1], tier.floor[0], tier.floor[1]);
+                floor[2] = mixHex(floor[2], tier.floor[0], tier.floor[1] * .6)
+            }
+            if (tier.accent) accent = mixHex(accent, tier.accent[0], tier.accent[1]);
+            if (tier.wall) wall = mixHex(wall, tier.wall[0], tier.wall[1]);
+            var rugColor = base.rugColor ?
+                tier.accent ? mixHex(base.rugColor, tier.accent[0], tier.accent[1] * .45) : base.rugColor :
+                null;
+            var T = [lx(0, 0), ly(0, 0)];
+            var R = [lx(tier.w, 0), ly(tier.w, 0)];
+            var B = [lx(tier.w, tier.d), ly(tier.w, tier.d)];
+            var L = [lx(0, tier.d), ly(0, tier.d)];
+            var decor = [];
+            if (tierKey === "nook") {
+                decor.push({
+                    kind: "lamp",
+                    x: mx(8.6),
+                    y: my(2.2)
+                })
+            } else if (tierKey === "wing") {
+                decor.push({
+                    kind: "lamp",
+                    x: mx(1.0),
+                    y: my(2.0)
+                });
+                decor.push({
+                    kind: "armchair",
+                    x: mx(9.8),
+                    y: my(7.6),
+                    dir: -1
+                })
+            }
+            return {
+                archetype: base.archetype,
+                tier: tier.key,
+                label: tier.label,
+                w: tier.w,
+                d: tier.d,
+                wallH: tier.wallH,
+                sx: sx,
+                sy: sy,
+                mx: mx,
+                my: my,
+                desks: desks,
+                seats: seats,
+                stands: stands,
+                plants: plants,
+                rack: base.rack ? [mx(base.rack[0]), my(base.rack[1]), base.rack[2], base.rack[3], base.rack[4]] : null,
+                block: base.block ? pt(base.block) : null,
+                table: base.table ? [mx(base.table[0]), my(base.table[1]), base.table[2] * sx, base.table[3] * sy] : null,
+                rug: zone(base.rug),
+                deskRug: zone(base.deskRug),
+                floor: floor,
+                wall: wall,
+                accent: accent,
+                rugColor: rugColor,
+                leadSeat: 4,
+                entrance: [tier.w - 1.4, tier.d - .8],
+                mat: [tier.w - 1.45, tier.d - .85],
+                decor: decor,
+                T: T,
+                R: R,
+                B: B,
+                L: L,
+                left: L[0],
+                right: R[0],
+                top: T[1],
+                bottom: B[1],
+                halfW: Math.max(-L[0], R[0]) + 60,
+                halfH: Math.max(-T[1], B[1]) + 90,
+                bounds: {
+                    minX: L[0] - 30,
+                    maxX: R[0] + 30,
+                    minY: T[1] - 58,
+                    maxY: B[1] + 72
+                },
+                shadow: (tier.w + tier.d) * HW * .59,
+                cache: {
+                    x: L[0] - 32,
+                    y: T[1] - 66,
+                    w: R[0] - L[0] + 64,
+                    h: B[1] - T[1] + 150
+                }
+            }
+        }
+
+        function ensurePlan(room) {
+            var tier = tierForRoom(room);
+            if (!room.plan || room.plan.tier !== tier || room.plan.archetype !== room.archetype) {
+                room.plan = buildPlan(room.archetype, tier);
+                room.tier = tier;
+                room.accent = room.plan.accent;
+                room.rugColor = room.plan.rugColor;
+                room.cache = null;
+                room.deskCache = null
+            }
+            return room.plan
+        }
+
         function makeRoom(id, name, archetype, kind, spaceId, spaceName) {
             var h = hashStr(id);
-            var layout = roomLayout(archetype);
+            var plan = buildPlan(archetype, "nook");
             return {
                 id,
                 name: name || id,
-                archetype: layout.archetype,
+                archetype: plan.archetype,
                 kind: kind === "team" ? "team" : "workspace",
                 spaceId: spaceId || id,
                 spaceName: spaceName || name || id,
                 parentAgentId: null,
                 subagentCount: 0,
                 leadName: "",
-                accent: layout.accent,
-                rugColor: layout.rugColor || null,
+                tier: plan.tier,
+                plan: plan,
+                accent: plan.accent,
+                rugColor: plan.rugColor,
                 ox: 0,
                 oy: 0,
                 agents: [],
@@ -681,16 +1038,17 @@
             var name = truncate(room.name || room.id, 28);
             var n = room.agents.length;
             var place = ARCH_LABEL[room.archetype] || "room";
+            var size = room.plan ? room.plan.label : "floor";
             var count;
             var levels = 1;
             for (var i = 0; i < room.agents.length; i++) {
                 levels = Math.max(levels, (room.agents[i].depth || 0) + 1)
             }
             if (room.kind === "team") {
-                count = "1 parent \xB7 " + room.subagentCount + (room.subagentCount === 1 ? " subagent" : " subagents");
+                count = size + " \xB7 1 parent \xB7 " + room.subagentCount + (room.subagentCount === 1 ? " subagent" : " subagents");
                 if (levels > 1) count += " \xB7 " + levels + " levels"
             } else {
-                count = place + " \xB7 " + n + (n === 1 ? " agent" : " agents")
+                count = place + " \xB7 " + size + " \xB7 " + n + (n === 1 ? " agent" : " agents")
             }
             var best = null;
             var bestRank = 99;
@@ -757,8 +1115,8 @@
                 desk: -1,
                 stand: -1,
                 seatFront: false,
-                x: ENTRANCE[0],
-                y: ENTRANCE[1],
+                x: room.plan ? room.plan.entrance[0] : ENTRANCE[0],
+                y: room.plan ? room.plan.entrance[1] : ENTRANCE[1],
                 pose: "stand",
                 targetPose: "stand",
                 walk: null,
@@ -884,6 +1242,7 @@
             var oldRooms = roomById;
             var nextRoomById = Object.create(null);
             var nextRooms = [];
+            var sizeChanged = false;
             for (var k = 0; k < desired.length; k++) {
                 var d = desired[k];
                 var room = oldRooms[d.id];
@@ -891,8 +1250,7 @@
                     room = makeRoom(d.id, d.name, d.archetype, d.kind, d.spaceId, d.spaceName)
                 } else if (room.archetype !== d.archetype) {
                     room.archetype = roomLayout(d.archetype).archetype;
-                    room.accent = roomLayout(d.archetype).accent;
-                    room.rugColor = roomLayout(d.archetype).rugColor || null;
+                    room.plan = null;
                     room.cache = null;
                     room.deskCache = null
                 }
@@ -931,6 +1289,9 @@
                     if (nextAgents.indexOf(old) < 0) markLeaver(room, old, t)
                 }
                 room.agents = nextAgents;
+                var prevTier = room.tier;
+                ensurePlan(room);
+                if (prevTier !== room.tier) sizeChanged = true;
                 updateLabel(room);
                 nextRooms.push(room);
                 nextRoomById[room.id] = room
@@ -947,7 +1308,7 @@
             if (!hasFit) {
                 if (W > 0) fitAllView(true);
                 else fitPending = true
-            } else if (!userMoved && lastRoomCount !== rooms.length) {
+            } else if (!userMoved && (lastRoomCount !== rooms.length || sizeChanged)) {
                 fitAllView(false)
             }
             lastRoomCount = rooms.length
@@ -992,18 +1353,11 @@
         }
 
         function roomSeats(room) {
-            var layout = roomLayout(room.archetype);
-            if (layout.seats) return layout.seats;
-            var seats = [];
-            for (var i = 0; i < layout.desks.length; i++) {
-                var d = layout.desks[i];
-                seats.push([d[0] - .68, d[1] - .68, 0])
-            }
-            return seats
+            return room.plan.seats
         }
 
         function standScreen(room, idx) {
-            var layout = roomLayout(room.archetype);
+            var layout = room.plan;
             var s = layout.stands[idx % layout.stands.length];
             return {
                 x: lx(s[0], s[1]),
@@ -1020,7 +1374,7 @@
         }
 
         function blockScreen(room, desk) {
-            var layout = roomLayout(room.archetype);
+            var layout = room.plan;
             if (room.kind === "team") {
                 var s = roomSeats(room)[desk] || [layout.table[0], layout.table[1] + 1.6];
                 return {
@@ -1054,14 +1408,14 @@
 
         function applyDestinations(room, t) {
             var arr = room.agents;
-            var layout = roomLayout(room.archetype);
+            var layout = room.plan;
             var seats = roomSeats(room);
             var stands = layout.stands;
             var i, a;
             var fixed = [];
             var usedSeat = [];
             var lead = null;
-            var leadSeat = room.kind === "team" ? 4 : -1;
+            var leadSeat = room.kind === "team" ? layout.leadSeat : -1;
             for (i = 0; i < arr.length; i++) {
                 a = arr[i];
                 a.eff = effOf(a, t);
@@ -1413,14 +1767,13 @@
         }
 
         function drawPod(g, room) {
-            var layout = roomLayout(room.archetype);
-            var T = [-28, -140],
-                R = [280, 14],
-                B = [28, 140],
-                L = [-280, -14];
-            var fa = layout.floor[0],
-                fb = layout.floor[1];
-            g.fillStyle = layout.floor[2] || "#0a121d";
+            var plan = room.plan;
+            var T = plan.T,
+                R = plan.R,
+                B = plan.B,
+                L = plan.L;
+            var fa = plan.floor[0];
+            g.fillStyle = plan.floor[2] || "#0a121d";
             g.beginPath();
             g.moveTo(L[0], L[1]);
             g.lineTo(B[0], B[1]);
@@ -1450,21 +1803,27 @@
             g.fill();
             g.strokeStyle = "rgba(5,8,15,0.26)";
             g.lineWidth = .7;
-            for (var seam = 1; seam < 11; seam++) {
+            for (var seam = 1; seam < Math.round(plan.w); seam++) {
                 g.beginPath();
                 g.moveTo(lx(seam, 0), ly(seam, 0));
-                g.lineTo(lx(seam, 9), ly(seam, 9));
+                g.lineTo(lx(seam, plan.d), ly(seam, plan.d));
                 g.stroke()
             }
-            if (layout.deskRug) {
-                flatQuad(g, layout.deskRug[0], layout.deskRug[1], layout.deskRug[2] + 1.0, layout.deskRug[3] + .9, "rgba(236,230,218,0.028)", null, 0);
-                drawRug(g, layout.deskRug, room.accent, room.rugColor)
+            for (var seamY = 1; seamY < Math.round(plan.d); seamY++) {
+                g.beginPath();
+                g.moveTo(lx(0, seamY), ly(0, seamY));
+                g.lineTo(lx(plan.w, seamY), ly(plan.w, seamY));
+                g.stroke()
             }
-            if (layout.rug) {
-                flatQuad(g, layout.rug[0], layout.rug[1], layout.rug[2] + .8, layout.rug[3] + .7, "rgba(236,230,218,0.035)", null, 0);
-                drawRug(g, layout.rug, room.accent, room.rugColor)
+            if (plan.deskRug) {
+                flatQuad(g, plan.deskRug[0], plan.deskRug[1], plan.deskRug[2] + 1.0, plan.deskRug[3] + .9, "rgba(236,230,218,0.028)", null, 0);
+                drawRug(g, plan.deskRug, room.accent, room.rugColor)
             }
-            flatQuad(g, 9.55, 8.15, 1.1, .55, "#0c1420", hexA(room.accent, .22), .8);
+            if (plan.rug) {
+                flatQuad(g, plan.rug[0], plan.rug[1], plan.rug[2] + .8, plan.rug[3] + .7, "rgba(236,230,218,0.035)", null, 0);
+                drawRug(g, plan.rug, room.accent, room.rugColor)
+            }
+            flatQuad(g, plan.mat[0], plan.mat[1], 1.1, .55, "#0c1420", hexA(room.accent, .22), .8);
             drawWalls(g, room);
             g.strokeStyle = "rgba(126,164,205,0.18)";
             g.lineWidth = 1;
@@ -1559,10 +1918,12 @@
                 var base = roomById[room.spaceId];
                 if (!base || base.kind === "team") continue;
                 var horizontal = Math.abs(room.ox - base.ox) > 100;
-                var x1 = base.ox + (horizontal ? 280 : 28),
-                    y1 = base.oy + (horizontal ? 14 : 140);
-                var x2 = room.ox - (horizontal ? 280 : 28),
-                    y2 = room.oy - (horizontal ? 14 : 140);
+                var bp = base.plan;
+                var rp = room.plan;
+                var x1 = base.ox + (horizontal ? bp.R[0] : bp.B[0]),
+                    y1 = base.oy + (horizontal ? bp.R[1] : bp.B[1]);
+                var x2 = room.ox + (horizontal ? rp.L[0] : rp.T[0]),
+                    y2 = room.oy + (horizontal ? rp.L[1] : rp.T[1]);
                 var dx = x2 - x1,
                     dy = y2 - y1;
                 var len = Math.sqrt(dx * dx + dy * dy);
@@ -1633,12 +1994,12 @@
         }
 
         function drawWalls(g, room) {
-            var T = [-28, -140],
-                R = [280, 14],
-                L = [-280, -14];
-            var layout = roomLayout(room.archetype);
-            var H = room.kind === "team" ? 36 : 32;
-            var wall = layout.wall || "#1b2634";
+            var plan = room.plan;
+            var T = plan.T,
+                R = plan.R,
+                L = plan.L;
+            var H = plan.wallH + (room.kind === "team" ? 4 : 0);
+            var wall = plan.wall || "#1b2634";
             g.fillStyle = shade(wall, -.10);
             g.beginPath();
             g.moveTo(T[0], T[1]);
@@ -1688,8 +2049,11 @@
             g.lineTo(L[0], L[1] - 1);
             g.stroke();
             if (room.archetype === "library") {
-                drawShelf(g, .95, 2.5, 1.5, 22);
-                drawShelf(g, .95, 4.35, 1.5, 22)
+                drawShelf(g, plan.mx(.95), plan.my(2.5), 1.5 * plan.sy, 22);
+                drawShelf(g, plan.mx(.95), plan.my(4.35), 1.5 * plan.sy, 22);
+                if (plan.tier === "wing") {
+                    drawShelf(g, plan.mx(.95), plan.my(6.2), 1.5 * plan.sy, 22)
+                }
             }
             if (room.archetype === "studio") {
                 wallPanel(g, T, L, .30, .52, 9, 12, "#1b2738", hexA(room.accent, .35));
@@ -1700,6 +2064,12 @@
             }
             drawWhiteboard(g, room, T, R);
             drawSpaceSign(g, room, T, R);
+            if (plan.tier === "wing") {
+                var wp = wallPanel(g, T, R, .80, .94, 12, 10, "#16222e", hexA(room.accent, .38));
+                g.fillStyle = hexA(room.accent, .55);
+                g.fillRect((wp[0] + wp[2]) / 2 - 3, (wp[1] + wp[3]) / 2 - 8, 2, 2);
+                g.fillRect((wp[0] + wp[2]) / 2 + 2, (wp[1] + wp[3]) / 2 - 5, 2, 2)
+            }
             if (room.archetype === "office" || room.archetype === "library") {
                 var u = .62;
                 var cxx = lerp(T[0], L[0], u),
@@ -2003,32 +2373,33 @@
         }
 
         function drawPantry(g, room) {
-            flatQuad(g, 1.45, 6.95, 2.25, 1.65, hexA(room.accent, .05), hexA(room.accent, .22), .8);
-            var tx = lx(1.45, 6.9),
-                ty = ly(1.45, 6.9);
+            var plan = room.plan;
+            var ax = plan.mx(1.45),
+                ay = plan.my(6.9);
+            flatQuad(g, ax, ay + .05, 2.25, 1.65, hexA(room.accent, .05), hexA(room.accent, .22), .8);
+            var tx = lx(ax, ay),
+                ty = ly(ax, ay);
             g.fillStyle = "rgba(0,0,0,0.24)";
             g.beginPath();
             g.ellipse(tx, ty + 4, 25, 8, 0, 0, TAU);
             g.fill();
-            box(g, 1.5, 6.9, 1.55, .62, 11, "#2b3544", "#1a222d", "#141b25", "rgba(130,165,196,0.18)");
-            box(g, .92, 6.78, .34, .3, 6.5, "#1c2735", "#111923", "#0d141d", "rgba(160,190,216,0.2)", 11);
+            box(g, ax + .05, ay, 1.55, .62, 11, "#2b3544", "#1a222d", "#141b25", "rgba(130,165,196,0.18)");
+            box(g, ax - .53, ay - .12, .34, .3, 6.5, "#1c2735", "#111923", "#0d141d", "rgba(160,190,216,0.2)", 11);
             g.fillStyle = "rgba(94,234,212,0.75)";
-            g.fillRect(lx(.86, 6.62) - 1, ly(.86, 6.62) - 13, 2, 1.4);
-            mug(g, 1.25, 6.75, ty - 12.5);
-            mug(g, 1.66, 6.82, ty - 12.5);
-            box(g, .82, 5.35, .62, .55, 20, "#222d3b", "#151d28", "#101720", "rgba(150,180,206,0.22)");
-            var hx = lx(.82 + .31, 5.35 - .12),
-                hy = ly(.82 + .31, 5.35 - .12) - 13;
+            g.fillRect(lx(ax - .59, ay - .28) - 1, ly(ax - .59, ay - .28) - 13, 2, 1.4);
+            mug(g, ax - .2, ay - .15, ty - 12.5);
+            mug(g, ax + .21, ay - .08, ty - 12.5);
+            box(g, ax - .63, ay - 1.55, .62, .55, 20, "#222d3b", "#151d28", "#101720", "rgba(150,180,206,0.22)");
+            var hx = lx(ax - .32, ay - 1.67),
+                hy = ly(ax - .32, ay - 1.67) - 13;
             g.strokeStyle = "rgba(160,188,212,0.5)";
             g.lineWidth = 1;
             g.beginPath();
             g.moveTo(hx, hy);
             g.lineTo(hx, hy + 5);
             g.stroke();
-            drawStool(g, 2.35, 6.55);
-            drawStool(g, 1.82, 7.62);
-            drawPlant(g, .55, 3.15, 1);
-            drawPlant(g, 9.48, 8.4, .9)
+            drawStool(g, ax + .9, ay - .35);
+            drawStool(g, ax + .37, ay + .72)
         }
 
         function drawStool(g, cx, cy) {
@@ -2098,7 +2469,7 @@
         }
 
         function drawMeetingTable(g, room) {
-            var t = roomLayout(room.archetype).table;
+            var t = room.plan.table;
             if (!t) return;
             var cx = t[0],
                 cy = t[1],
@@ -2134,7 +2505,7 @@
             g.lineTo(lx(cx + w / 2 - .16, cy + d / 2 - .08), ly(cx + w / 2 - .16, cy + d / 2 - .08) - 10.5);
             g.stroke();
             for (var k = 0; k < 4; k++) {
-                var lx0 = cx - 1.0 + k * .7;
+                var lx0 = cx - w / 2 + .55 + k * (w - 1.1) / 3;
                 monitor(g, lx(lx0, cy - .18), ly(lx0, cy - .18) - 10.5, 9, 5.5, 2.4)
             }
             mug(g, cx - .25, cy + .3, y - 10.5);
@@ -2183,7 +2554,7 @@
         }
 
         function drawRack(g, room) {
-            var rack = roomLayout(room.archetype).rack;
+            var rack = room.plan.rack;
             if (!rack) return;
             var cx = rack[0],
                 cy = rack[1],
@@ -2338,8 +2709,9 @@
         }
 
         function drawDoor(g, room) {
-            var a = [9.55, 8.85],
-                b = [10.45, 7.95];
+            var plan = room.plan;
+            var a = [plan.w - 1.45, plan.d - .15],
+                b = [plan.w - .55, plan.d - 1.05];
             var x1 = lx(a[0], a[1]),
                 y1 = ly(a[0], a[1]);
             var x2 = lx(b[0], b[1]),
@@ -2367,12 +2739,13 @@
             g.beginPath();
             g.arc(lerp(x1, x2, .62), lerp(y1, y2, .62) - 12, 1.4, 0, TAU);
             g.fill();
-            flatQuad(g, 9.35, 8.5, 1.4, .55, hexA(room.accent, .10), hexA(room.accent, .25), .8)
+            flatQuad(g, plan.mat[0] - .2, plan.mat[1] + .35, 1.4, .55, hexA(room.accent, .10), hexA(room.accent, .25), .8)
         }
 
-        function drawPantrySign(g) {
-            var x = lx(1.55, 6.58),
-                y = ly(1.55, 6.58);
+        function drawPantrySign(g, room) {
+            var plan = room.plan;
+            var x = lx(plan.mx(1.55), plan.my(6.58)),
+                y = ly(plan.mx(1.55), plan.my(6.58));
             g.fillStyle = "#141d27";
             rr(g, x - 13, y - 23, 26, 8, 1.5);
             g.fill();
@@ -2389,11 +2762,13 @@
         }
 
         function buildCache(room) {
+            var plan = room.plan;
             var S = Math.min(2, Math.max(1, DPR || 1));
-            var X = -302,
-                Y = -182,
-                CW = 604,
-                CH = 392;
+            var cache = plan.cache;
+            var X = Math.round(cache.x),
+                Y = Math.round(cache.y),
+                CW = Math.round(cache.w),
+                CH = Math.round(cache.h);
             var cv = document.createElement("canvas");
             cv.width = Math.ceil(CW * S);
             cv.height = Math.ceil(CH * S);
@@ -2404,48 +2779,57 @@
             g.save();
             g.translate(0, 62);
             g.scale(1, .5);
-            var grad = g.createRadialGradient(0, 0, 12, 0, 0, 330);
+            var grad = g.createRadialGradient(0, 0, 12, 0, 0, plan.shadow);
             grad.addColorStop(0, "rgba(0,0,0,0.58)");
             grad.addColorStop(.6, "rgba(0,0,0,0.25)");
             grad.addColorStop(1, "rgba(0,0,0,0)");
             g.fillStyle = grad;
             g.beginPath();
-            g.arc(0, 0, 330, 0, TAU);
+            g.arc(0, 0, plan.shadow, 0, TAU);
             g.fill();
             g.restore();
             drawPod(g, room);
             drawDoor(g, room);
             drawPantry(g, room);
-            drawPantrySign(g);
+            drawPantrySign(g, room);
             drawRack(g, room);
-            var layout = roomLayout(room.archetype);
+            var round = clamp(Math.sqrt(plan.sx * plan.sy), .8, 1.2);
+            var shelfD = plan.sy;
             if (room.archetype === "office") {
-                drawShelf(g, .95, 2.2, 1.5, 18);
-                drawRoundTable(g, 8.0, 6.2, 1.05);
-                drawCabinet(g, 8.5, 2.8, .8, .7, 15);
-                drawPrinter(g, 9.5, 3.8);
-                drawFloorLamp(g, 8.9, 7.4)
+                drawShelf(g, plan.mx(.95), plan.my(2.2), 1.5 * shelfD, 18);
+                drawRoundTable(g, plan.mx(8.0), plan.my(6.2), 1.05 * round);
+                drawCabinet(g, plan.mx(8.5), plan.my(2.8), .8, .7, 15);
+                drawPrinter(g, plan.mx(9.5), plan.my(3.8));
+                drawFloorLamp(g, plan.mx(8.9), plan.my(7.4))
             } else if (room.archetype === "studio") {
-                drawEasel(g, 8.7, 2.6);
-                drawWorktable(g, 7.2, 5.0, 2.4, 1.3, room);
-                drawShelf(g, 10.1, 3.2, 2.2, 20);
-                drawBench(g, 6.4, 7.5, room);
-                drawCoffeeCart(g, 1.2, 7.7)
+                drawEasel(g, plan.mx(8.7), plan.my(2.6));
+                drawWorktable(g, plan.mx(7.2), plan.my(5.0), 2.4 * plan.sx, 1.3 * plan.sy, room);
+                drawShelf(g, plan.mx(10.1), plan.my(3.2), 2.2 * shelfD, 20);
+                drawBench(g, plan.mx(6.4), plan.my(7.5), room);
+                drawCoffeeCart(g, plan.mx(1.2), plan.my(7.7))
             } else if (room.archetype === "library") {
-                drawArmchair(g, 1.65, 6.6, -1);
-                drawFloorLamp(g, 2.45, 6.25);
-                drawShelf(g, 8.8, 2.8, 1.9, 20);
-                drawCoffeeCart(g, 1.2, 7.85);
-                drawCabinet(g, 9.2, 4.9, .8, .7, 14)
+                drawArmchair(g, plan.mx(1.65), plan.my(6.6), -1);
+                drawFloorLamp(g, plan.mx(2.45), plan.my(6.25));
+                drawShelf(g, plan.mx(8.8), plan.my(2.8), 1.9 * shelfD, 20);
+                drawCoffeeCart(g, plan.mx(1.2), plan.my(7.85));
+                drawCabinet(g, plan.mx(9.2), plan.my(4.9), .8, .7, 14)
             } else if (room.archetype === "lab") {
-                drawShelf(g, .72, 3.0, 1.8, 18);
-                drawRoundTable(g, 8.0, 6.3, .95);
-                drawCabinet(g, 1.3, 2.0, .9, .7, 22);
-                drawStool(g, 8.65, 7.4);
-                drawFloorLamp(g, 9.0, 5.1)
+                drawShelf(g, plan.mx(.72), plan.my(3.0), 1.8 * shelfD, 18);
+                drawRoundTable(g, plan.mx(8.0), plan.my(6.3), .95 * round);
+                drawCabinet(g, plan.mx(1.3), plan.my(2.0), .9, .7, 22);
+                drawStool(g, plan.mx(8.65), plan.my(7.4));
+                drawFloorLamp(g, plan.mx(9.0), plan.my(5.1))
             } else if (room.archetype === "war-room") {
-                drawFloorLamp(g, 8.9, 7.4);
-                drawCoffeeCart(g, 1.2, 7.7)
+                drawFloorLamp(g, plan.mx(8.9), plan.my(7.4));
+                drawCoffeeCart(g, plan.mx(1.2), plan.my(7.7))
+            }
+            for (var p = 0; p < plan.plants.length; p++) {
+                drawPlant(g, plan.plants[p][0], plan.plants[p][1], .95)
+            }
+            for (var d = 0; d < plan.decor.length; d++) {
+                var item = plan.decor[d];
+                if (item.kind === "lamp") drawFloorLamp(g, item.x, item.y);
+                else if (item.kind === "armchair") drawArmchair(g, item.x, item.y, item.dir || 1)
             }
             var seats = roomSeats(room);
             for (var i = 0; i < seats.length; i++) {
@@ -2462,10 +2846,30 @@
 
         function buildDeskCache(room) {
             var S = Math.min(2, Math.max(1, DPR || 1));
-            var X = -188,
-                Y = -118,
-                CW = 376,
-                CH = 230;
+            var plan = room.plan;
+            var xs = [],
+                ys = [];
+            for (var d = 0; d < plan.desks.length; d++) {
+                xs.push(lx(plan.desks[d][0], plan.desks[d][1]));
+                ys.push(ly(plan.desks[d][0], plan.desks[d][1]))
+            }
+            if (plan.table) {
+                var t = plan.table;
+                var corners = [
+                    [t[0] - t[2] / 2, t[1] - t[3] / 2],
+                    [t[0] + t[2] / 2, t[1] - t[3] / 2],
+                    [t[0] + t[2] / 2, t[1] + t[3] / 2],
+                    [t[0] - t[2] / 2, t[1] + t[3] / 2]
+                ];
+                for (var c = 0; c < corners.length; c++) {
+                    xs.push(lx(corners[c][0], corners[c][1]));
+                    ys.push(ly(corners[c][0], corners[c][1]))
+                }
+            }
+            var X = xs.length ? Math.round(Math.min.apply(null, xs) - 84) : -188;
+            var Y = ys.length ? Math.round(Math.min.apply(null, ys) - 78) : -118;
+            var CW = xs.length ? Math.round(Math.max.apply(null, xs) + 84 - X) : 376;
+            var CH = ys.length ? Math.round(Math.max.apply(null, ys) + 68 - Y) : 230;
             var cv = document.createElement("canvas");
             cv.width = Math.ceil(CW * S);
             cv.height = Math.ceil(CH * S);
@@ -2473,11 +2877,10 @@
             if (!g) return null;
             g.scale(S, S);
             g.translate(-X, -Y);
-            var layout = roomLayout(room.archetype);
-            if (layout.table) {
+            if (plan.table) {
                 drawMeetingTable(g, room)
             } else {
-                for (var i = 0; i < layout.desks.length; i++) drawDesk(g, room, layout.desks[i], i)
+                for (var i = 0; i < plan.desks.length; i++) drawDesk(g, room, plan.desks[i], i)
             }
             return {
                 img: cv,
@@ -2491,13 +2894,14 @@
         function roomVisible(r) {
             var sx = (r.ox - view.x) * view.z + W / 2;
             var sy = (r.oy - view.y) * view.z + H / 2;
-            var hw = 310 * view.z,
-                hh = 205 * view.z;
+            var plan = r.plan;
+            var hw = (plan ? plan.halfW : 310) * view.z,
+                hh = (plan ? plan.halfH : 205) * view.z;
             return sx + hw > -60 && sx - hw < W + 60 && sy + hh > -60 && sy - hh < H + 60
         }
 
         function drawScreens(g, room, t) {
-            var layout = roomLayout(room.archetype);
+            var layout = room.plan;
             for (var i = 0; i < room.agents.length; i++) {
                 var a = room.agents[i];
                 if (a.eff !== "working" || a.desk < 0 || a.pose !== "seated") continue;
@@ -2531,7 +2935,7 @@
         }
 
         function drawRackLeds(g, room, t) {
-            var rack = roomLayout(room.archetype).rack;
+            var rack = room.plan.rack;
             if (!rack) return;
             var x4 = lx(rack[0] - rack[2] / 2, rack[1] + rack[3] / 2);
             var y4 = ly(rack[0] - rack[2] / 2, rack[1] + rack[3] / 2);
@@ -2551,14 +2955,15 @@
 
         function drawEdgePulse(g, room, t) {
             if (!room.blocked) return;
+            var plan = room.plan;
             var a = reduced ? .62 : .4 + .3 * Math.sin(t * .005);
             g.strokeStyle = "rgba(251,191,36," + a.toFixed(3) + ")";
             g.lineWidth = 2.6 / view.z;
             g.lineJoin = "round";
             g.beginPath();
-            g.moveTo(room.ox - 280, room.oy - 14);
-            g.lineTo(room.ox + 28, room.oy + 140);
-            g.lineTo(room.ox + 280, room.oy + 14);
+            g.moveTo(room.ox + plan.L[0], room.oy + plan.L[1]);
+            g.lineTo(room.ox + plan.B[0], room.oy + plan.B[1]);
+            g.lineTo(room.ox + plan.R[0], room.oy + plan.R[1]);
             g.stroke()
         }
 
@@ -3023,7 +3428,7 @@
                 var lw = Math.min(room.label.w, compact ? 178 : 232),
                     lh = compact ? 30 : showTask ? 47 : 34;
                 var bx = (room.ox - view.x) * z + W / 2 - lw / 2;
-                var by = (room.oy + 126 - view.y) * z + H / 2;
+                var by = (room.oy + (room.plan ? room.plan.bottom - 14 : 126) - view.y) * z + H / 2;
                 bx = clamp(bx, 8, Math.max(8, W - lw - 8));
                 var bottomLimit = H - lh - (W < 900 ? 92 : 20);
                 by = clamp(by, topLimit, Math.max(topLimit, bottomLimit));
@@ -3271,7 +3676,14 @@
                 var wy = (y - H / 2) / view.z + view.y;
                 var rxp = wx - room.ox;
                 var ryp = wy - room.oy;
-                var hit = inPoly(rxp, ryp, [-28, -140, 280, 14, 28, 140, -280, -14]) || inPoly(rxp, ryp, [-280, -14, 28, 140, 28, 158, -280, 4]) || inPoly(rxp, ryp, [28, 140, 280, 14, 280, 32, 28, 158]);
+                var plan = room.plan;
+                var T = plan.T,
+                    R = plan.R,
+                    B = plan.B,
+                    L = plan.L;
+                var hit = inPoly(rxp, ryp, [T[0], T[1], R[0], R[1], B[0], B[1], L[0], L[1]]) ||
+                    inPoly(rxp, ryp, [L[0], L[1], B[0], B[1], B[0], B[1] + BASE, L[0], L[1] + BASE]) ||
+                    inPoly(rxp, ryp, [B[0], B[1], R[0], R[1], R[0], R[1] + BASE, B[0], B[1] + BASE]);
                 if (hit && room.oy > roomBestY) {
                     roomBestY = room.oy;
                     roomBest = room
