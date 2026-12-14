@@ -333,3 +333,26 @@ Scope: team rooms became connected wings of the base office, and every room now 
 | Budget after feature | 124,014 raw and 36,475 gzip, 986 raw bytes and 3,525 gzip bytes of headroom |
 
 Gate for 1.2.0: **PASS**. The only carried note remains the real-display retest of the 60fps target at 1440x900 with more than four rooms.
+
+## 13. Follow-up 1.3.0: adaptive room sizes and themes
+
+Scope: room footprints now follow the crew. Nook is 1 to 2 agents, floor is 3
+to 6, wing is 7 or more. Each size has its own palette, wall height, and props.
+Retest on the mock and on a synthetic 6-room state with 8-agent and 10-agent
+wings.
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` | PASS, 9/9 unit tests |
+| `npm run check:assets` | PASS, 130,054 of 132,000 bytes raw and 38,592 of 40,000 gzip (raw budget raised from 125,000) |
+| Tier mapping | PASS, `nook` at 1-2 agents, `floor` at 3-6, `wing` at 7+; team rooms use `1 + subagentCount` |
+| Desktop 1440x900 | Six mock rooms fit with nooks, a floor lab, and both team wings; no overflow or console errors |
+| Wing stress state | 8-agent office and 10-agent war room render with extra desks, 12-seat table, taller walls, lounge edge, and no console errors |
+| 390x844 and 320x700 | Rooms stack base then team; labels and task lines stay inside the viewport; no horizontal overflow or console errors |
+| Room cards | Workspace cards read `office · nook · 1 agent` or `lab · floor · 3 agents`; team cards read `nook · 1 parent · 1 subagent` |
+| Interaction | Canvas click focuses the room, `]` cycles an agent, the inspector opens and closes with Escape, `Fit all` and wheel zoom still work |
+| Themes | Nook is warm, low, and compact; floor keeps the neutral kit; wing is cool and taller with a wall panel, extra plants, and an armchair |
+| Budget | 130,054 raw and 38,592 gzip, 1,946 raw bytes and 1,408 gzip bytes of headroom |
+
+Gate for 1.3.0: **PASS**. The real-display 60fps retest remains the only
+carried note.
