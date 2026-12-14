@@ -1,6 +1,6 @@
 # Theme QA results
 
-Status update: the defects in this original run were remediated; see section 11 and the final gate. All functional theme checks now pass.
+Status update: the defects in this original run were remediated and released as `v1.4.1`. See section 11 and the final gate. All functional theme checks now pass.
 
 Date: 2026-12-14. Build under test: `5abab83` plus the uncommitted four-theme work, version `1.4.0`. No source was edited. Only this file was written.
 
