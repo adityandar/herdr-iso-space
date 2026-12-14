@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-14
+
+### Fixed
+
+- Removed the ignored `Cross-Origin-Opener-Policy` response header. It is not
+  honored on the plain HTTP Tailscale origin and produced a console error.
+  CSP, frame denial, nosniff, and referrer policy remain.
+- Asset and theme URLs use `v=1.4.1`.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added
