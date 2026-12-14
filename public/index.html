@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#070b14">
+  <meta name="theme-color" content="#05080f">
   <meta name="color-scheme" content="dark">
-  <meta name="herdr-version" content="1.3.1">
+  <meta name="herdr-version" content="1.4.0">
   <title>Herdr Space</title>
-  <link rel="stylesheet" href="styles.css?v=1.3.1">
+  <link rel="stylesheet" href="styles.css?v=1.4.0">
 </head>
 <body>
   <h1 class="sr-only">Herdr Space live agent office</h1>
@@ -45,6 +45,12 @@
           <span id="count-idle" class="count">0</span>
         </li>
       </ul>
+      <button id="theme-btn" class="theme-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="theme-dialog" aria-label="Theme: Night">
+        <span class="theme-trigger-prefix" aria-hidden="true">Theme</span>
+        <span id="theme-swatch" class="theme-swatch" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="theme-name">Night</span>
+        <span class="theme-chevron" aria-hidden="true">&#9662;</span>
+      </button>
       <a class="features-link" href="/features">Features</a>
     </div>
   </header>
@@ -193,6 +199,17 @@
     </form>
   </dialog>
 
+  <dialog id="theme-dialog" class="theme-dialog" aria-labelledby="theme-title" aria-describedby="theme-note">
+    <div class="theme-panel">
+      <h2 id="theme-title" class="theme-title">Theme</h2>
+      <p id="theme-note" class="theme-note">Themes change color only. Agent data and layout stay the same.</p>
+      <div id="theme-options" class="theme-options" role="group" aria-labelledby="theme-title"></div>
+      <p id="theme-status" class="theme-status" role="status" aria-live="polite"></p>
+      <p id="theme-error" class="theme-error" role="alert" hidden></p>
+      <button id="theme-close" class="btn btn-secondary theme-close" type="button">Close</button>
+    </div>
+  </dialog>
+
   <p id="rename-live" class="sr-only" role="status" aria-live="polite"></p>
 
   <div id="state-layer" aria-live="polite">
@@ -223,7 +240,7 @@
     <ul id="sr-agents" class="sr-only"></ul>
   </nav>
 
-  <script src="iso-engine.js?v=1.3.1" defer></script>
-  <script src="app.js?v=1.3.1" defer></script>
+  <script src="iso-engine.js?v=1.4.0" defer></script>
+  <script src="app.js?v=1.4.0" defer></script>
 </body>
 </html>

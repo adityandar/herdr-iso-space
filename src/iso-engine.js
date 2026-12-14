@@ -18,7 +18,7 @@
     var SANS_TASK_CLOSE = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
     var MONO_9 = "9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     var MONO_11 = "600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    var STATUS = {
+    var STATUS_BASE = {
         working: "#5eead4",
         blocked: "#fbbf24",
         idle: "#94a3b8",
@@ -384,6 +384,86 @@
         }
     };
     var ENTRANCE = [9.6, 8.2];
+    // Night Shift scene tokens. Theme packs merge over these, so the first frame
+    // is already styled before a pack loads. Rooms and tiers default to the
+    // authored LAYOUTS and SIZES values, which are also Night Shift.
+    var NIGHT_SCENE = {
+        background: "#070a10",
+        pattern: "seam",
+        alpha: {
+            pattern: .26,
+            seam: .55,
+            cap: .14,
+            edge: .14,
+            shadow: .58
+        },
+        surfaces: {
+            podSide: "#0a121d",
+            podEdge: "#04080e",
+            floorSeam: "#05080f",
+            tagBg: "#080d14",
+            tagText: "#ece6da",
+            tagName: "#b8b1a4",
+            tagMute: "#7f93a8",
+            tagBorder: "#272e38",
+            cardBg: "#080d15",
+            cardEdge: "#1e252f",
+            cardName: "#e2eaf4",
+            cardMute: "#7f93a8",
+            signBg: "#0b111a",
+            signText: "#e2eaf4",
+            signEdge: "#0b111a",
+            paper: "#ece6da",
+            woodTop: "#2b231d",
+            woodSide: "#1b1612",
+            woodDark: "#16110d",
+            oakTop: "#5e4735",
+            oakSide: "#3a2b22",
+            oakDark: "#2e211a",
+            metalTop: "#3c4e60",
+            metalSide: "#2a3947",
+            metalDark: "#1a2531",
+            shelfTop: "#222c38",
+            shelfSide: "#151d27",
+            shelfDark: "#111821",
+            plant: "#3d6856",
+            plantDark: "#345a4b",
+            screen: "#071019",
+            corridorFill: "#223447",
+            corridorEdge: "#05080d",
+            selection: "#7dd3fc",
+            vignetteStrong: "#000000",
+            vignetteMid: "#000000",
+            whiteboard: "#b7c3ce",
+            whiteboardInk: "#162432",
+            wallCap: "#38414b",
+            wallBase: "#0b1119",
+            wallSeam: "#04080e",
+            wallLine: "#7ea4cd",
+            panel: "#182434",
+            panelAlt: "#1b2738",
+            panelStudio: "#1b2430",
+            wallArt: "#131f2e",
+            clockFace: "#0d141c",
+            matFill: "#0c1420",
+            rugHalo: "#ece6da",
+            edgeHighlight: "#ece6da",
+            label: "#c8d2dd",
+            lamp: "#d8c8a8",
+            lampPool: "#ece6da",
+            canvas: "#d6cdbd",
+            cardTask: "#b8b1a4"
+        },
+        rooms: null,
+        tiers: null
+    };
+    var PATTERNS = {
+        seam: 1,
+        grid: 1,
+        planks: 1,
+        stone: 1
+    };
+    var THEMES = Object.create(null);
 
     function clamp(v, a, b) {
         return v < a ? a : v > b ? b : v
@@ -517,6 +597,46 @@
         return s === "working" || s === "blocked" || s === "idle" || s === "done" || s === "error" ? s : "idle"
     }
 
+    function copyInto(target, extra) {
+        if (extra && typeof extra === "object") {
+            for (var k in extra) {
+                if (Object.prototype.hasOwnProperty.call(extra, k)) target[k] = extra[k]
+            }
+        }
+        return target
+    }
+
+    function buildScene(patch) {
+        patch = patch && typeof patch === "object" ? patch : {};
+        return {
+            background: typeof patch.background === "string" ? patch.background : NIGHT_SCENE.background,
+            pattern: PATTERNS[patch.pattern] ? patch.pattern : "seam",
+            surfaces: copyInto(copyInto({}, NIGHT_SCENE.surfaces), patch.surfaces),
+            alpha: copyInto(copyInto({}, NIGHT_SCENE.alpha), patch.alpha),
+            rooms: patch.rooms && typeof patch.rooms === "object" ? patch.rooms : null,
+            tiers: patch.tiers && typeof patch.tiers === "object" ? patch.tiers : null,
+            status: copyInto(copyInto({}, STATUS_BASE), patch.status)
+        }
+    }
+
+    function registerTheme(key, theme) {
+        if (typeof key !== "string" || !/^[a-z0-9-]{2,24}$/.test(key)) return false;
+        if (!theme || typeof theme !== "object" || theme.key !== key) return false;
+        if (typeof theme.label !== "string" || !theme.label) return false;
+        if (typeof theme.description !== "string") return false;
+        if (typeof theme.colorScheme !== "string") return false;
+        if (theme.colorScheme !== "dark" && theme.colorScheme !== "light") return false;
+        if (!Array.isArray(theme.preview) || theme.preview.length !== 3) return false;
+        if (!theme.css || typeof theme.css !== "object") return false;
+        if (!theme.scene || typeof theme.scene !== "object") return false;
+        THEMES[key] = theme;
+        return true
+    }
+
+    function getTheme(key) {
+        return typeof key === "string" && THEMES[key] ? THEMES[key] : null
+    }
+
     function noopEngine() {
         return {
             setState: function() {},
@@ -525,6 +645,7 @@
             focusAgent: function() {},
             focusWorkspace: function() {},
             setReducedMotion: function() {},
+            setTheme: function() {},
             destroy: function() {}
         }
     }
@@ -535,6 +656,10 @@
         if (!ctx) return noopEngine();
         ctx.imageSmoothingEnabled = false;
         options = options || {};
+        var scene = buildScene(options.theme);
+        var S = scene.surfaces;
+        var A = scene.alpha;
+        var STATUS = scene.status;
         var onSelect = typeof options.onSelect === "function" ? options.onSelect : null;
         var onHover = typeof options.onHover === "function" ? options.onHover : null;
         var reduced = !!options.reducedMotion;
@@ -576,7 +701,7 @@
         var pinch = null;
         var downInfo = null;
         canvas.style.touchAction = "none";
-        canvas.style.background = BG;
+        canvas.style.background = scene.background;
         var mask = "radial-gradient(ellipse 92% 92% at 50% 47%, #000 42%, rgba(0,0,0,0.55) 78%, rgba(0,0,0,0) 100%)";
         canvas.style.webkitMaskImage = mask;
         canvas.style.maskImage = mask;
@@ -846,7 +971,14 @@
         }
 
         function roomLayout(archetype) {
-            return LAYOUTS[archetype] || LAYOUTS.office
+            var base = LAYOUTS[archetype] || LAYOUTS.office;
+            var over = scene.rooms && scene.rooms[archetype];
+            if (!over) return base;
+            var merged = copyInto(copyInto({}, base), over);
+            if (typeof over.rug === "string" && typeof over.rugColor !== "string") {
+                merged.rugColor = over.rug
+            }
+            return merged
         }
 
         function tierForCount(count) {
@@ -866,6 +998,7 @@
         function buildPlan(archetype, tierKey) {
             var base = roomLayout(archetype);
             var tier = SIZES[tierKey] || SIZES.floor;
+            var tint = scene.tiers && scene.tiers[tierKey] || tier;
             var sx = (tier.w - SIZE_BASE.margin * 2) / (SIZE_BASE.maxX - SIZE_BASE.minX);
             var sy = (tier.d - SIZE_BASE.margin * 2) / (SIZE_BASE.maxY - SIZE_BASE.minY);
 
@@ -902,15 +1035,15 @@
             var floor = base.floor.slice();
             var wall = base.wall;
             var accent = base.accent;
-            if (tier.floor) {
-                floor[0] = mixHex(floor[0], tier.floor[0], tier.floor[1]);
-                floor[1] = mixHex(floor[1], tier.floor[0], tier.floor[1]);
-                floor[2] = mixHex(floor[2], tier.floor[0], tier.floor[1] * .6)
+            if (tint.floor) {
+                floor[0] = mixHex(floor[0], tint.floor[0], tint.floor[1]);
+                floor[1] = mixHex(floor[1], tint.floor[0], tint.floor[1]);
+                floor[2] = mixHex(floor[2], tint.floor[0], tint.floor[1] * .6)
             }
-            if (tier.accent) accent = mixHex(accent, tier.accent[0], tier.accent[1]);
-            if (tier.wall) wall = mixHex(wall, tier.wall[0], tier.wall[1]);
+            if (tint.accent) accent = mixHex(accent, tint.accent[0], tint.accent[1]);
+            if (tint.wall) wall = mixHex(wall, tint.wall[0], tint.wall[1]);
             var rugColor = base.rugColor ?
-                tier.accent ? mixHex(base.rugColor, tier.accent[0], tier.accent[1] * .45) : base.rugColor :
+                tint.accent ? mixHex(base.rugColor, tint.accent[0], tint.accent[1] * .45) : base.rugColor :
                 null;
             var T = [lx(0, 0), ly(0, 0)];
             var R = [lx(tier.w, 0), ly(tier.w, 0)];
@@ -1001,6 +1134,19 @@
                 room.deskCache = null
             }
             return room.plan
+        }
+
+        function setTheme(next) {
+            if (destroyed) return;
+            scene = buildScene(next);
+            S = scene.surfaces;
+            A = scene.alpha;
+            STATUS = scene.status;
+            canvas.style.background = scene.background;
+            for (var i = 0; i < rooms.length; i++) {
+                rooms[i].plan = null;
+                ensurePlan(rooms[i])
+            }
         }
 
         function makeRoom(id, name, archetype, kind, spaceId, spaceName) {
@@ -1766,6 +1912,126 @@
             }
         }
 
+        function drawFloorPattern(g, room) {
+            var plan = room.plan;
+            var w = plan.w,
+                d = plan.d,
+                x, y;
+            g.save();
+            g.beginPath();
+            g.moveTo(lx(0, 0), ly(0, 0));
+            g.lineTo(lx(w, 0), ly(w, 0));
+            g.lineTo(lx(w, d), ly(w, d));
+            g.lineTo(lx(0, d), ly(0, d));
+            g.closePath();
+            g.clip();
+            if (scene.pattern === "grid") {
+                g.strokeStyle = hexA(S.floorSeam, A.pattern);
+                g.lineWidth = .6;
+                g.beginPath();
+                for (x = 1; x < w; x++) {
+                    g.moveTo(lx(x, 0), ly(x, 0));
+                    g.lineTo(lx(x, d), ly(x, d))
+                }
+                for (y = 1; y < d; y++) {
+                    g.moveTo(lx(0, y), ly(0, y));
+                    g.lineTo(lx(w, y), ly(w, y))
+                }
+                g.stroke();
+                g.lineWidth = 1;
+                g.strokeStyle = hexA(S.floorSeam, Math.min(.32, A.pattern * 1.7));
+                g.beginPath();
+                for (x = 4; x < w; x += 4) {
+                    g.moveTo(lx(x, 0), ly(x, 0));
+                    g.lineTo(lx(x, d), ly(x, d))
+                }
+                for (y = 4; y < d; y += 4) {
+                    g.moveTo(lx(0, y), ly(0, y));
+                    g.lineTo(lx(w, y), ly(w, y))
+                }
+                g.stroke();
+                g.fillStyle = hexA(S.floorSeam, .22);
+                for (x = 4; x < w; x += 4) {
+                    for (y = 4; y < d; y += 4) {
+                        var gx = lx(x, y),
+                            gy = ly(x, y);
+                        g.fillRect(gx - 1, gy, 2, 1);
+                        g.fillRect(gx, gy - 1, 1, 2)
+                    }
+                }
+            } else if (scene.pattern === "planks") {
+                var band = 0;
+                for (y = 0; y < d; y += 1.5, band++) {
+                    flatQuad(g, w / 2, y + .75, w, 1.5, plan.floor[band % 2], null, 0);
+                    var edgeY = Math.min(d, y + 1.5);
+                    g.strokeStyle = hexA(S.floorSeam, A.pattern);
+                    g.lineWidth = .8;
+                    g.beginPath();
+                    g.moveTo(lx(0, edgeY), ly(0, edgeY));
+                    g.lineTo(lx(w, edgeY), ly(w, edgeY));
+                    g.stroke();
+                    g.strokeStyle = hexA(S.edgeHighlight, A.pattern * .25);
+                    g.lineWidth = 1;
+                    g.beginPath();
+                    g.moveTo(lx(0, y + .06), ly(0, y + .06));
+                    g.lineTo(lx(w, y + .06), ly(w, y + .06));
+                    g.stroke();
+                    var off = (hashStr(room.id + ":" + band) % 3) * .5;
+                    g.strokeStyle = hexA(S.floorSeam, A.pattern * .8);
+                    g.lineWidth = .6;
+                    g.beginPath();
+                    for (x = off; x < w; x += 3) {
+                        g.moveTo(lx(x, y), ly(x, y));
+                        g.lineTo(lx(x, edgeY), ly(x, edgeY))
+                    }
+                    g.stroke()
+                }
+            } else if (scene.pattern === "stone") {
+                var row = 0;
+                for (y = 0; y < d; y += 2.2, row++) {
+                    var nextY = Math.min(d, y + 2.2);
+                    g.strokeStyle = hexA(S.floorSeam, A.pattern);
+                    g.lineWidth = .6;
+                    g.beginPath();
+                    g.moveTo(lx(0, y), ly(0, y));
+                    g.lineTo(lx(w, y), ly(w, y));
+                    g.stroke();
+                    if (row % 3 === 0) {
+                        g.strokeStyle = hexA(S.edgeHighlight, .05);
+                        g.lineWidth = 1;
+                        g.beginPath();
+                        g.moveTo(lx(0, y + .05), ly(0, y + .05));
+                        g.lineTo(lx(w, y + .05), ly(w, y + .05));
+                        g.stroke()
+                    }
+                    var step = 1.6 + (hashStr(room.id + ":" + row) % 3) * .45;
+                    var startX = (hashStr(room.id + ":" + row + ":x") % 3) * .4;
+                    g.strokeStyle = hexA(S.floorSeam, A.pattern);
+                    g.lineWidth = .6;
+                    g.beginPath();
+                    for (x = startX; x < w; x += step) {
+                        g.moveTo(lx(x, y), ly(x, y));
+                        g.lineTo(lx(x, nextY), ly(x, nextY))
+                    }
+                    g.stroke()
+                }
+            } else {
+                g.strokeStyle = hexA(S.floorSeam, A.pattern);
+                g.lineWidth = .7;
+                g.beginPath();
+                for (x = 1; x < Math.round(w); x++) {
+                    g.moveTo(lx(x, 0), ly(x, 0));
+                    g.lineTo(lx(x, d), ly(x, d))
+                }
+                for (y = 1; y < Math.round(d); y++) {
+                    g.moveTo(lx(0, y), ly(0, y));
+                    g.lineTo(lx(w, y), ly(w, y))
+                }
+                g.stroke()
+            }
+            g.restore()
+        }
+
         function drawPod(g, room) {
             var plan = room.plan;
             var T = plan.T,
@@ -1773,7 +2039,7 @@
                 B = plan.B,
                 L = plan.L;
             var fa = plan.floor[0];
-            g.fillStyle = plan.floor[2] || "#0a121d";
+            g.fillStyle = plan.floor[2] || S.podSide;
             g.beginPath();
             g.moveTo(L[0], L[1]);
             g.lineTo(B[0], B[1]);
@@ -1781,10 +2047,10 @@
             g.lineTo(L[0], L[1] + BASE);
             g.closePath();
             g.fill();
-            g.strokeStyle = "rgba(4,8,14,0.8)";
+            g.strokeStyle = hexA(S.podEdge, .8);
             g.lineWidth = 1;
             g.stroke();
-            g.fillStyle = "#0a121d";
+            g.fillStyle = S.podSide;
             g.beginPath();
             g.moveTo(B[0], B[1]);
             g.lineTo(R[0], R[1]);
@@ -1801,31 +2067,18 @@
             g.lineTo(L[0], L[1]);
             g.closePath();
             g.fill();
-            g.strokeStyle = "rgba(5,8,15,0.26)";
-            g.lineWidth = .7;
-            for (var seam = 1; seam < Math.round(plan.w); seam++) {
-                g.beginPath();
-                g.moveTo(lx(seam, 0), ly(seam, 0));
-                g.lineTo(lx(seam, plan.d), ly(seam, plan.d));
-                g.stroke()
-            }
-            for (var seamY = 1; seamY < Math.round(plan.d); seamY++) {
-                g.beginPath();
-                g.moveTo(lx(0, seamY), ly(0, seamY));
-                g.lineTo(lx(plan.w, seamY), ly(plan.w, seamY));
-                g.stroke()
-            }
+            drawFloorPattern(g, room);
             if (plan.deskRug) {
-                flatQuad(g, plan.deskRug[0], plan.deskRug[1], plan.deskRug[2] + 1.0, plan.deskRug[3] + .9, "rgba(236,230,218,0.028)", null, 0);
+                flatQuad(g, plan.deskRug[0], plan.deskRug[1], plan.deskRug[2] + 1.0, plan.deskRug[3] + .9, hexA(S.rugHalo, .028), null, 0);
                 drawRug(g, plan.deskRug, room.accent, room.rugColor)
             }
             if (plan.rug) {
-                flatQuad(g, plan.rug[0], plan.rug[1], plan.rug[2] + .8, plan.rug[3] + .7, "rgba(236,230,218,0.035)", null, 0);
+                flatQuad(g, plan.rug[0], plan.rug[1], plan.rug[2] + .8, plan.rug[3] + .7, hexA(S.rugHalo, .035), null, 0);
                 drawRug(g, plan.rug, room.accent, room.rugColor)
             }
-            flatQuad(g, plan.mat[0], plan.mat[1], 1.1, .55, "#0c1420", hexA(room.accent, .22), .8);
+            flatQuad(g, plan.mat[0], plan.mat[1], 1.1, .55, S.matFill, hexA(room.accent, .22), .8);
             drawWalls(g, room);
-            g.strokeStyle = "rgba(126,164,205,0.18)";
+            g.strokeStyle = hexA(S.wallLine, .18);
             g.lineWidth = 1;
             g.beginPath();
             g.moveTo(T[0], T[1]);
@@ -1834,7 +2087,7 @@
             g.lineTo(L[0], L[1]);
             g.closePath();
             g.stroke();
-            g.strokeStyle = "rgba(3,6,11,0.9)";
+            g.strokeStyle = hexA(S.podEdge, .9);
             g.lineWidth = 1.3;
             g.beginPath();
             g.moveTo(L[0], L[1] + BASE);
@@ -1930,7 +2183,7 @@
                 if (len < 4) continue;
                 var nx = -dy / len * 14,
                     ny = dx / len * 14;
-                ctx.fillStyle = "rgba(0,0,0,0.32)";
+                ctx.fillStyle = hexA(S.vignetteStrong, .32);
                 ctx.beginPath();
                 ctx.moveTo(x1 + nx, y1 + ny + 3);
                 ctx.lineTo(x2 + nx, y2 + ny + 3);
@@ -1938,7 +2191,7 @@
                 ctx.lineTo(x1 - nx, y1 - ny + 3);
                 ctx.closePath();
                 ctx.fill();
-                ctx.fillStyle = "#223447";
+                ctx.fillStyle = S.corridorFill;
                 ctx.strokeStyle = hexA(room.accent, .55);
                 ctx.lineWidth = 1;
                 ctx.beginPath();
@@ -1974,7 +2227,7 @@
                 ctx.moveTo(x1 - nx, y1 - ny);
                 ctx.lineTo(x2 - nx, y2 - ny);
                 ctx.stroke();
-                ctx.strokeStyle = "#05080d";
+                ctx.strokeStyle = S.corridorEdge;
                 ctx.lineWidth = 3;
                 ctx.beginPath();
                 ctx.moveTo(x1 + nx * 1.1, y1 + ny * 1.1);
@@ -1999,7 +2252,7 @@
                 R = plan.R,
                 L = plan.L;
             var H = plan.wallH + (room.kind === "team" ? 4 : 0);
-            var wall = plan.wall || "#1b2634";
+            var wall = plan.wall || S.wallBase;
             g.fillStyle = shade(wall, -.10);
             g.beginPath();
             g.moveTo(T[0], T[1]);
@@ -2016,20 +2269,20 @@
             g.lineTo(T[0], T[1] - H);
             g.closePath();
             g.fill();
-            g.fillStyle = "rgba(236,230,218,0.14)";
+            g.fillStyle = hexA(S.wallCap, A.cap);
             g.fillRect(T[0], T[1] - H, R[0] - T[0], 1);
             g.fillRect(L[0], L[1] - H, T[0] - L[0], 1);
-            g.fillStyle = "rgba(5,8,15,0.55)";
+            g.fillStyle = hexA(S.wallBase, A.seam);
             g.fillRect(T[0], T[1] - 2, L[0] - T[0], 2);
             g.fillRect(T[0], T[1] - 2, R[0] - T[0], 2);
-            g.strokeStyle = "rgba(126,164,205,0.18)";
+            g.strokeStyle = hexA(S.wallLine, .18);
             g.lineWidth = 1;
             g.beginPath();
             g.moveTo(L[0], L[1] - H);
             g.lineTo(T[0], T[1] - H);
             g.lineTo(R[0], R[1] - H);
             g.stroke();
-            g.strokeStyle = "rgba(4,8,14,0.55)";
+            g.strokeStyle = hexA(S.wallSeam, A.seam);
             g.lineWidth = .7;
             for (var i = 1; i < 3; i++) {
                 var q = i / 3;
@@ -2056,16 +2309,16 @@
                 }
             }
             if (room.archetype === "studio") {
-                wallPanel(g, T, L, .30, .52, 9, 12, "#1b2738", hexA(room.accent, .35));
+                wallPanel(g, T, L, .30, .52, 9, 12, S.panelAlt, hexA(room.accent, .35));
                 drawMoodboard(g, T, L, .32, .50, 10, 10, room.accent)
             } else if (room.archetype !== "library") {
-                wallPanel(g, T, L, .30, .48, 10, 11, "#182434", hexA(room.accent, .28));
+                wallPanel(g, T, L, .30, .48, 10, 11, S.panel, hexA(room.accent, .28));
                 drawWallArt(g, T, L, .32, .46, 11, 8, room.accent)
             }
             drawWhiteboard(g, room, T, R);
             drawSpaceSign(g, room, T, R);
             if (plan.tier === "wing") {
-                var wp = wallPanel(g, T, R, .80, .94, 12, 10, "#16222e", hexA(room.accent, .38));
+                var wp = wallPanel(g, T, R, .80, .94, 12, 10, S.panelAlt, hexA(room.accent, .38));
                 g.fillStyle = hexA(room.accent, .55);
                 g.fillRect((wp[0] + wp[2]) / 2 - 3, (wp[1] + wp[3]) / 2 - 8, 2, 2);
                 g.fillRect((wp[0] + wp[2]) / 2 + 2, (wp[1] + wp[3]) / 2 - 5, 2, 2)
@@ -2074,14 +2327,14 @@
                 var u = .62;
                 var cxx = lerp(T[0], L[0], u),
                     cyy = lerp(T[1], L[1], u) - 18;
-                g.fillStyle = "#0d141c";
+                g.fillStyle = S.clockFace;
                 g.beginPath();
                 g.arc(cxx, cyy, 4.2, 0, TAU);
                 g.fill();
                 g.strokeStyle = hexA(room.accent, .5);
                 g.lineWidth = .8;
                 g.stroke();
-                g.strokeStyle = "rgba(236,230,218,0.65)";
+                g.strokeStyle = S.paper;
                 g.lineWidth = .7;
                 g.beginPath();
                 g.moveTo(cxx, cyy);
@@ -2091,7 +2344,7 @@
                 g.stroke()
             }
             if (room.archetype === "lab") {
-                g.strokeStyle = "rgba(236,230,218,0.16)";
+                g.strokeStyle = hexA(S.wallLine, .16);
                 g.lineWidth = 1.2;
                 var sy = lerp(T[1], R[1], .22) - 6;
                 g.beginPath();
@@ -2102,7 +2355,7 @@
         }
 
         function drawSpaceSign(g, room, T, R) {
-            var p = wallPanel(g, T, R, .06, .44, 13, 12, "#0b111a", hexA(room.accent, .7));
+            var p = wallPanel(g, T, R, .06, .44, 13, 12, S.signBg, S.signEdge);
             g.fillStyle = hexA(room.accent, .9);
             g.fillRect(p[0] + 2.5, p[1] - 23, 2.2, 2.2);
             var cx = (p[0] + p[2]) / 2,
@@ -2113,7 +2366,7 @@
             g.font = "600 9px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
             g.textAlign = "center";
             g.textBaseline = "middle";
-            g.fillStyle = "#e2eaf4";
+            g.fillStyle = S.signText;
             var name = String(room.spaceName || room.name || room.id);
             g.fillText(fitText(g, name, 138), 0, 0);
             g.textAlign = "left";
@@ -2122,11 +2375,11 @@
         }
 
         function drawWhiteboard(g, room, T, R) {
-            var p = wallPanel(g, T, R, .48, .76, 8, 16, "#b7c3ce", "rgba(7,12,18,0.6)");
-            g.strokeStyle = "rgba(7,12,18,0.55)";
+            var p = wallPanel(g, T, R, .48, .76, 8, 16, S.whiteboard, hexA(S.whiteboardInk, .6));
+            g.strokeStyle = hexA(S.whiteboardInk, .55);
             g.lineWidth = 1;
             g.strokeRect(p[0] + 1, p[1] - 15.5, p[2] - p[0] - 2, 14.5);
-            g.strokeStyle = "rgba(22,36,50,0.62)";
+            g.strokeStyle = hexA(S.whiteboardInk, .62);
             g.lineWidth = .7;
             for (var i = 0; i < 4; i++) {
                 var y = p[1] - 4 - i * 2.8;
@@ -2135,7 +2388,7 @@
                 g.lineTo(p[0] + 4 + (p[2] - p[0] - 12) * (.45 + i * .12), y - 3 - i * .4);
                 g.stroke()
             }
-            g.strokeStyle = "rgba(22,36,50,0.4)";
+            g.strokeStyle = hexA(S.whiteboardInk, .4);
             g.strokeRect(p[0] + 5, p[1] - 12, 8, 6);
             g.strokeRect(p[0] + 16, p[1] - 10, 10, 4);
             var notes = [
@@ -2153,19 +2406,19 @@
                 g.fillRect(nx, ny, 3, 3);
                 g.globalAlpha = 1
             }
-            g.strokeStyle = "rgba(94,234,212,0.65)";
+            g.strokeStyle = hexA(room.accent, .6);
             g.lineWidth = .8;
             g.beginPath();
             g.moveTo(p[0] + 6, p[1] - 7);
             g.lineTo(p[2] - 8, p[3] - 11);
             g.stroke();
-            g.fillStyle = "rgba(22,36,50,0.55)";
+            g.fillStyle = hexA(S.whiteboardInk, .55);
             g.font = "4px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
             g.fillText(room.kind === "team" ? "PLAN" : "OPS", p[0] + 5, p[1] - 1)
         }
 
         function drawWallArt(g, a, b, u0, u1, bottom, size, accent) {
-            var p = wallPanel(g, a, b, u0, u1, bottom, size, "#131f2e", hexA(accent, .40));
+            var p = wallPanel(g, a, b, u0, u1, bottom, size, S.wallArt, hexA(accent, .40));
             g.strokeStyle = hexA(accent, .55);
             g.lineWidth = .8;
             g.beginPath();
@@ -2176,22 +2429,22 @@
         }
 
         function drawMoodboard(g, a, b, u0, u1, bottom, size, accent) {
-            var p = wallPanel(g, a, b, u0, u1, bottom, size, "#1b2430", hexA(accent, .35));
+            var p = wallPanel(g, a, b, u0, u1, bottom, size, S.panelStudio, hexA(accent, .35));
             g.fillStyle = hexA(accent, .55);
             g.fillRect((p[0] + p[2]) / 2 - 5, (p[1] + p[3]) / 2 - 5, 3, 3);
-            g.fillStyle = "rgba(94,234,212,0.5)";
+            g.fillStyle = hexA(accent, .4);
             g.fillRect((p[0] + p[2]) / 2 + 1, (p[1] + p[3]) / 2 - 3, 2, 3)
         }
 
         function drawShelf(g, cx, cy, d, h) {
-            box(g, cx, cy, .48, d, h, "#222c38", "#151d27", "#111821", "rgba(124,152,178,0.14)");
+            box(g, cx, cy, .48, d, h, S.shelfTop, S.shelfSide, S.shelfDark, hexA(S.wallLine, .14));
             for (var i = 1; i <= 3; i++) {
                 var level = h * i / 4;
                 var ax = lx(cx + .24, cy - d / 2),
                     ay = ly(cx + .24, cy - d / 2) - level;
                 var bx = lx(cx + .24, cy + d / 2),
                     by = ly(cx + .24, cy + d / 2) - level;
-                g.strokeStyle = "rgba(4,8,14,0.65)";
+                g.strokeStyle = hexA(S.wallSeam, A.seam);
                 g.lineWidth = .9;
                 g.beginPath();
                 g.moveTo(ax, ay);
@@ -2215,8 +2468,8 @@
                 dy = ly(cx, cy);
             var lab = room.archetype === "lab";
             var studio = room.archetype === "studio";
-            var wood = lab ? ["#26313d", "#18212b", "#131b24", "rgba(144,170,194,0.32)"] : studio ? ["#2c2620", "#1c1814", "#17130f", "rgba(150,120,92,0.42)"] : ["#2b231d", "#1b1612", "#16110d", "rgba(150,116,86,0.42)"];
-            g.fillStyle = "rgba(0,0,0,0.24)";
+            var wood = lab ? [S.metalTop, S.metalSide, S.metalDark, hexA(S.wallLine, .32)] : [S.woodTop, S.woodSide, S.woodDark, hexA(S.edgeHighlight, A.edge)];
+            g.fillStyle = hexA(S.podEdge, A.shadow * .42);
             g.beginPath();
             g.ellipse(dx, dy + 4, 26, 8, 0, 0, TAU);
             g.fill();
@@ -2226,7 +2479,7 @@
                 [cx + .675, cy + .35],
                 [cx - .675, cy + .35]
             ];
-            g.strokeStyle = "#17110e";
+            g.strokeStyle = S.woodDark;
             g.lineWidth = 1.3;
             for (var i = 0; i < 4; i++) {
                 var px = lx(c[i][0], c[i][1]),
@@ -2241,7 +2494,7 @@
                 fy = ly(cx + .675, cy + .30);
             var gx = lx(cx - .675, cy + .30),
                 gy = ly(cx - .675, cy + .30);
-            g.fillStyle = "rgba(8,12,18,0.35)";
+            g.fillStyle = hexA(S.woodDark, .35);
             g.beginPath();
             g.moveTo(gx, gy - 8);
             g.lineTo(fx, fy - 8);
@@ -2264,7 +2517,7 @@
                 ky3 = ly(cx + .14, cy + .21);
             var kx4 = lx(cx - .34, cy + .21),
                 ky4 = ly(cx - .34, cy + .21);
-            g.fillStyle = "#243342";
+            g.fillStyle = S.metalSide;
             g.beginPath();
             g.moveTo(kx1, ky1 - 10.4);
             g.lineTo(kx2, ky2 - 10.4);
@@ -2272,10 +2525,10 @@
             g.lineTo(kx4, ky4 - 10.4);
             g.closePath();
             g.fill();
-            g.strokeStyle = "rgba(165,195,220,0.12)";
+            g.strokeStyle = hexA(S.edgeHighlight, .12);
             g.lineWidth = .7;
             g.stroke();
-            g.strokeStyle = "rgba(165,195,220,0.08)";
+            g.strokeStyle = hexA(S.edgeHighlight, .08);
             for (var kr = 1; kr <= 2; kr++) {
                 var kt = kr / 3;
                 g.beginPath();
@@ -2297,7 +2550,7 @@
                 g.lineTo(dx + 15, top - 8);
                 g.lineTo(dx + 20, top - 9);
                 g.stroke();
-                g.fillStyle = "rgba(251,191,36,0.28)";
+                g.fillStyle = hexA(S.lamp, .28);
                 g.beginPath();
                 g.arc(dx + 20, top - 8, 2.2, 0, TAU);
                 g.fill()
@@ -2305,22 +2558,22 @@
         }
 
         function monitor(g, x, deskTop, w, h, stand) {
-            g.strokeStyle = "#141d28";
+            g.strokeStyle = S.metalDark;
             g.lineWidth = 2;
             g.beginPath();
             g.moveTo(x, deskTop - 1);
             g.lineTo(x, deskTop - stand);
             g.stroke();
             var y = deskTop - stand - h;
-            g.fillStyle = "#0a1017";
+            g.fillStyle = S.metalDark;
             rr(g, x - w / 2, y, w, h, 1.6);
             g.fill();
-            g.strokeStyle = "rgba(118,150,178,0.30)";
+            g.strokeStyle = hexA(S.wallLine, .3);
             g.lineWidth = .9;
             g.stroke();
-            g.fillStyle = "#071019";
+            g.fillStyle = S.screen;
             g.fillRect(x - w / 2 + 1.2, y + 1.2, w - 2.4, h - 2.4);
-            g.fillStyle = "rgba(130,170,200,0.10)";
+            g.fillStyle = hexA(S.edgeHighlight, .1);
             g.fillRect(x - w / 2 + 2.2, y + 2.2, w - 4.4, 1)
         }
 
@@ -2343,11 +2596,11 @@
         function drawChair(g, cx, cy) {
             var x = lx(cx, cy);
             var sy = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.24)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .42);
             g.beginPath();
             g.ellipse(x, sy + 2, 7, 2.6, 0, 0, TAU);
             g.fill();
-            g.strokeStyle = "#0d141d";
+            g.strokeStyle = S.metalDark;
             g.lineWidth = 1.1;
             g.beginPath();
             g.moveTo(x - 3, sy - 3);
@@ -2357,17 +2610,17 @@
             g.moveTo(x, sy - 3);
             g.lineTo(x, sy + 1);
             g.stroke();
-            g.fillStyle = "#2a3947";
+            g.fillStyle = S.metalSide;
             g.beginPath();
             g.ellipse(x, sy - 4, 4.2, 1.8, 0, 0, TAU);
             g.fill();
-            g.strokeStyle = "#1a2531";
+            g.strokeStyle = S.metalDark;
             g.lineWidth = .7;
             g.stroke();
-            g.fillStyle = "#3c4e60";
+            g.fillStyle = S.metalTop;
             rr(g, x - 4.5, sy - 14.5, 9, 7, 2);
             g.fill();
-            g.strokeStyle = "rgba(236,230,218,0.14)";
+            g.strokeStyle = hexA(S.edgeHighlight, A.edge);
             g.lineWidth = .6;
             g.stroke()
         }
@@ -2379,20 +2632,20 @@
             flatQuad(g, ax, ay + .05, 2.25, 1.65, hexA(room.accent, .05), hexA(room.accent, .22), .8);
             var tx = lx(ax, ay),
                 ty = ly(ax, ay);
-            g.fillStyle = "rgba(0,0,0,0.24)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .42);
             g.beginPath();
             g.ellipse(tx, ty + 4, 25, 8, 0, 0, TAU);
             g.fill();
-            box(g, ax + .05, ay, 1.55, .62, 11, "#2b3544", "#1a222d", "#141b25", "rgba(130,165,196,0.18)");
-            box(g, ax - .53, ay - .12, .34, .3, 6.5, "#1c2735", "#111923", "#0d141d", "rgba(160,190,216,0.2)", 11);
-            g.fillStyle = "rgba(94,234,212,0.75)";
+            box(g, ax + .05, ay, 1.55, .62, 11, S.metalTop, S.metalSide, S.metalDark, hexA(S.wallLine, .18));
+            box(g, ax - .53, ay - .12, .34, .3, 6.5, S.metalSide, S.metalDark, S.metalDark, hexA(S.edgeHighlight, .2), 11);
+            g.fillStyle = room.working ? hexA(STATUS.working, .75) : S.metalTop;
             g.fillRect(lx(ax - .59, ay - .28) - 1, ly(ax - .59, ay - .28) - 13, 2, 1.4);
             mug(g, ax - .2, ay - .15, ty - 12.5);
             mug(g, ax + .21, ay - .08, ty - 12.5);
-            box(g, ax - .63, ay - 1.55, .62, .55, 20, "#222d3b", "#151d28", "#101720", "rgba(150,180,206,0.22)");
+            box(g, ax - .63, ay - 1.55, .62, .55, 20, S.metalTop, S.metalSide, S.metalDark, hexA(S.edgeHighlight, .22));
             var hx = lx(ax - .32, ay - 1.67),
                 hy = ly(ax - .32, ay - 1.67) - 13;
-            g.strokeStyle = "rgba(160,188,212,0.5)";
+            g.strokeStyle = hexA(S.wallLine, .5);
             g.lineWidth = 1;
             g.beginPath();
             g.moveTo(hx, hy);
@@ -2405,11 +2658,11 @@
         function drawStool(g, cx, cy) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.22)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .38);
             g.beginPath();
             g.ellipse(x, y + 2, 7, 2.6, 0, 0, TAU);
             g.fill();
-            g.strokeStyle = "#151d26";
+            g.strokeStyle = S.metalDark;
             g.lineWidth = 1.2;
             g.beginPath();
             g.moveTo(x - 3, y - 4);
@@ -2417,24 +2670,24 @@
             g.moveTo(x + 3, y - 4);
             g.lineTo(x + 4, y);
             g.stroke();
-            box(g, cx, cy, .42, .36, 2.2, "#37465c", "#202b3a", "#1a2330", "rgba(140,170,200,0.2)", 5)
+            box(g, cx, cy, .42, .36, 2.2, S.metalTop, S.metalSide, S.metalDark, hexA(S.edgeHighlight, .2), 5)
         }
 
         function drawPlant(g, cx, cy, scale) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.24)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .42);
             g.beginPath();
             g.ellipse(x, y + 2, 7 * scale, 2.6 * scale, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, .34 * scale, .28 * scale, 7 * scale, "#2a2522", "#1a1714", "#151210", "rgba(0,0,0,0.4)");
+            box(g, cx, cy, .34 * scale, .28 * scale, 7 * scale, S.woodSide, S.woodDark, S.woodDark, hexA(S.edgeHighlight, A.edge));
             var top = y - 8 * scale;
             for (var i = 0; i < 6; i++) {
                 var ang = -Math.PI * .92 + i * .34;
                 g.save();
                 g.translate(x + Math.cos(ang) * 2.4 * scale, top + Math.sin(ang) * 2.6 * scale);
                 g.rotate(ang);
-                g.fillStyle = i % 2 ? "#3d6856" : "#345a4b";
+                g.fillStyle = i % 2 ? S.plant : S.plantDark;
                 g.beginPath();
                 g.ellipse(0, 0, 4.6 * scale, 1.8 * scale, 0, 0, TAU);
                 g.fill();
@@ -2448,20 +2701,20 @@
         function drawRoundTable(g, cx, cy, r) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.26)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .45);
             g.beginPath();
             g.ellipse(x, y + 4, r * 30, r * 10, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, .32, .32, 8, "#1a222d", "#111821", "#0d141c", "rgba(150,180,210,0.2)");
-            g.fillStyle = "#1a2431";
+            box(g, cx, cy, .32, .32, 8, S.metalDark, S.metalDark, S.metalDark, hexA(S.wallLine, .2));
+            g.fillStyle = S.metalDark;
             g.beginPath();
             g.ellipse(x, y - 8, r * 28, r * 10, 0, 0, TAU);
             g.fill();
-            g.fillStyle = "#2c3b4f";
+            g.fillStyle = S.metalTop;
             g.beginPath();
             g.ellipse(x, y - 10, r * 28, r * 10, 0, 0, TAU);
             g.fill();
-            g.strokeStyle = "rgba(160,190,216,0.18)";
+            g.strokeStyle = hexA(S.edgeHighlight, .18);
             g.lineWidth = 1;
             g.stroke();
             mug(g, cx - .25, cy - .1, y - 11);
@@ -2477,7 +2730,7 @@
                 d = t[3];
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.28)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .48);
             g.beginPath();
             g.ellipse(x, y + 7, 52, 15, 0, 0, TAU);
             g.fill();
@@ -2487,7 +2740,7 @@
                 [cx + w / 2 - .25, cy + d / 2 - .18],
                 [cx - w / 2 + .25, cy + d / 2 - .18]
             ];
-            g.strokeStyle = "#17110e";
+            g.strokeStyle = S.woodDark;
             g.lineWidth = 1.6;
             for (var i = 0; i < legs.length; i++) {
                 var px = lx(legs[i][0], legs[i][1]),
@@ -2497,7 +2750,7 @@
                 g.lineTo(px, py);
                 g.stroke()
             }
-            box(g, cx, cy, w, d, 2.4, "#2d251f", "#1c1713", "#17120e", "rgba(160,124,92,0.42)", 8);
+            box(g, cx, cy, w, d, 2.4, S.woodTop, S.woodSide, S.woodDark, hexA(S.edgeHighlight, A.edge), 8);
             g.strokeStyle = hexA(room.accent, .32);
             g.lineWidth = 1;
             g.beginPath();
@@ -2513,10 +2766,10 @@
             flatQuad(g, cx + .45, cy - .2, .32, .22, "rgba(214,220,224,0.16)", "rgba(214,220,224,0.10)", .5)
         }
 
-        function drawEasel(g, cx, cy) {
+        function drawEasel(g, room, cx, cy) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.strokeStyle = "#1a130f";
+            g.strokeStyle = S.woodDark;
             g.lineWidth = 1.6;
             g.beginPath();
             g.moveTo(x - 7, y);
@@ -2525,9 +2778,9 @@
             g.moveTo(x, y - 22);
             g.lineTo(x, y - 2);
             g.stroke();
-            g.fillStyle = "#d6cdbd";
+            g.fillStyle = S.canvas;
             g.fillRect(x - 7, y - 21, 14, 10);
-            g.strokeStyle = hexA("#8a7fae", .7);
+            g.strokeStyle = hexA(room.accent, .7);
             g.lineWidth = .7;
             g.beginPath();
             g.moveTo(x - 5, y - 18);
@@ -2543,13 +2796,13 @@
         function drawArmchair(g, cx, cy, dir) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.22)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .38);
             g.beginPath();
             g.ellipse(x, y + 2, 10, 4, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, .6, .52, 6, "#33405a", "#1d2637", "#171e2c", "rgba(130,155,190,0.16)");
-            box(g, cx, cy - .24, .6, .14, 13, "#2b3750", "#1a2233", "#161d2b", "rgba(120,145,180,0.14)");
-            g.fillStyle = "rgba(160,185,215,0.08)";
+            box(g, cx, cy, .6, .52, 6, S.metalSide, S.metalDark, S.metalDark, hexA(S.edgeHighlight, .16));
+            box(g, cx, cy - .24, .6, .14, 13, S.metalTop, S.metalSide, S.metalDark, hexA(S.edgeHighlight, .14));
+            g.fillStyle = hexA(S.edgeHighlight, .08);
             g.fillRect(x - 6 + dir, y - 8, 12, 2)
         }
 
@@ -2563,19 +2816,19 @@
                 h = rack[4];
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.28)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .48);
             g.beginPath();
             g.ellipse(x, y + 3, 16, 5.5, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, w, d, h, "#232f3d", "#151f2a", "#101821", "rgba(236,230,218,0.16)");
+            box(g, cx, cy, w, d, h, S.shelfTop, S.shelfSide, S.shelfDark, hexA(S.edgeHighlight, A.edge));
             var x4 = lx(cx - w / 2, cy + d / 2);
             var y4 = ly(cx - w / 2, cy + d / 2);
             var x3 = lx(cx + w / 2, cy + d / 2);
             var y3 = ly(cx + w / 2, cy + d / 2);
-            g.fillStyle = "#0a1018";
+            g.fillStyle = S.shelfDark;
             g.fillRect(x4 - 1, y4 - 1.5, 2, 2.5);
             g.fillRect(x3 - 1, y3 - 1.5, 2, 2.5);
-            g.fillStyle = "#2a3947";
+            g.fillStyle = S.metalSide;
             g.beginPath();
             g.moveTo(lerp(x4, x3, .08), lerp(y4, y3, .08) - h * .92);
             g.lineTo(lerp(x4, x3, .92), lerp(y4, y3, .92) - h * .92);
@@ -2583,7 +2836,7 @@
             g.lineTo(lerp(x4, x3, .08), lerp(y4, y3, .08) - h * .70);
             g.closePath();
             g.fill();
-            g.fillStyle = "#c8d2dd";
+            g.fillStyle = S.label;
             g.beginPath();
             g.moveTo(lerp(x4, x3, .36), lerp(y4, y3, .36) - h * .88);
             g.lineTo(lerp(x4, x3, .64), lerp(y4, y3, .64) - h * .88);
@@ -2591,7 +2844,7 @@
             g.lineTo(lerp(x4, x3, .36), lerp(y4, y3, .36) - h * .84);
             g.closePath();
             g.fill();
-            g.strokeStyle = "rgba(130,165,200,0.16)";
+            g.strokeStyle = hexA(S.wallLine, .16);
             g.lineWidth = .8;
             for (var i = 1; i < 5; i++) {
                 var q = i / 5;
@@ -2600,7 +2853,7 @@
                 g.lineTo(lerp(x4, x3, .92), lerp(y4, y3, .92) - h * q);
                 g.stroke()
             }
-            g.fillStyle = "rgba(8,14,22,0.8)";
+            g.fillStyle = hexA(S.shelfDark, .8);
             for (var k = 0; k < 5; k++) {
                 var u = .12 + k * .18;
                 var px = lerp(x4, x3, u),
@@ -2610,10 +2863,10 @@
         }
 
         function drawCabinet(g, cx, cy, w, d, h) {
-            box(g, cx, cy, w, d, h, "#2f3c49", "#1b2530", "#151d26", "rgba(236,230,218,0.14)");
+            box(g, cx, cy, w, d, h, S.shelfTop, S.shelfSide, S.shelfDark, hexA(S.edgeHighlight, A.edge));
             for (var i = 1; i <= 3; i++) {
                 var y = ly(cx, cy) - h * i / 3.2;
-                g.strokeStyle = "rgba(5,8,15,0.55)";
+                g.strokeStyle = hexA(S.wallSeam, A.seam);
                 g.lineWidth = .8;
                 g.beginPath();
                 g.moveTo(lx(cx - w / 2 + .06, cy + d / 2), y);
@@ -2623,19 +2876,19 @@
         }
 
         function drawPrinter(g, cx, cy) {
-            box(g, cx, cy, .9, .8, 13, "#26313d", "#171f29", "#121922", "rgba(236,230,218,0.12)", 0);
+            box(g, cx, cy, .9, .8, 13, S.shelfTop, S.shelfSide, S.shelfDark, hexA(S.edgeHighlight, .12), 0);
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "#0b1118";
+            g.fillStyle = S.shelfDark;
             g.fillRect(x - 8, y - 15, 16, 3);
-            g.fillStyle = "rgba(236,230,218,0.10)";
+            g.fillStyle = hexA(S.edgeHighlight, .1);
             g.fillRect(x - 6, y - 10, 12, 1.2)
         }
 
         function drawWorktable(g, cx, cy, w, d, room) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.26)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .45);
             g.beginPath();
             g.ellipse(x, y + 5, 38, 12, 0, 0, TAU);
             g.fill();
@@ -2645,7 +2898,7 @@
                 [cx + w / 2 - .16, cy + d / 2 - .12],
                 [cx - w / 2 + .16, cy + d / 2 - .12]
             ];
-            g.strokeStyle = "#1a130f";
+            g.strokeStyle = S.woodDark;
             g.lineWidth = 1.4;
             for (var i = 0; i < legs.length; i++) {
                 var px = lx(legs[i][0], legs[i][1]),
@@ -2655,15 +2908,15 @@
                 g.lineTo(px, py);
                 g.stroke()
             }
-            box(g, cx, cy, w, d, 2.2, "#5e4735", "#3a2b22", "#2e211a", "rgba(236,230,218,0.14)", 8);
-            flatQuad(g, cx - .25, cy - .05, 1.0, .7, "#2a3947", "rgba(236,230,218,0.12)", .7);
+            box(g, cx, cy, w, d, 2.2, S.oakTop, S.oakSide, S.oakDark, hexA(S.edgeHighlight, A.edge), 8);
+            flatQuad(g, cx - .25, cy - .05, 1.0, .7, S.metalSide, hexA(S.edgeHighlight, .12), .7);
             mug(g, cx + .55, cy + .2, y - 10.4);
-            flatQuad(g, cx + .75, cy - .18, .5, .35, "rgba(236,230,218,0.16)", "rgba(236,230,218,0.10)", .5)
+            flatQuad(g, cx + .75, cy - .18, .5, .35, hexA(S.edgeHighlight, .16), hexA(S.edgeHighlight, .10), .5)
         }
 
         function drawCoffeeCart(g, cx, cy) {
-            box(g, cx, cy, 1.4, .6, 10, "#3a2b22", "#211813", "#1a130f", "rgba(236,230,218,0.14)");
-            box(g, cx - .35, cy - .05, .3, .26, 4, "#1a2531", "#101820", "#0c131a", "rgba(236,230,218,0.12)", 10);
+            box(g, cx, cy, 1.4, .6, 10, S.oakSide, S.oakDark, S.woodDark, hexA(S.edgeHighlight, A.edge));
+            box(g, cx - .35, cy - .05, .3, .26, 4, S.metalDark, S.metalDark, S.metalDark, hexA(S.edgeHighlight, .12), 10);
             mug(g, cx + .28, cy + .05, ly(cx + .28, cy + .05) - 10.5);
             mug(g, cx + .62, cy + .05, ly(cx + .62, cy + .05) - 10.5)
         }
@@ -2671,12 +2924,12 @@
         function drawBench(g, cx, cy, room) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(0,0,0,0.24)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .42);
             g.beginPath();
             g.ellipse(x, y + 3, 18, 6, 0, 0, TAU);
             g.fill();
-            box(g, cx, cy, 1.7, .75, 8, hexA(room.rugColor || room.accent, .55), "#1a222d", "#151b24", "rgba(236,230,218,0.12)");
-            g.fillStyle = "rgba(236,230,218,0.10)";
+            box(g, cx, cy, 1.7, .75, 8, hexA(room.rugColor || room.accent, .55), S.woodSide, S.woodDark, hexA(S.edgeHighlight, .12));
+            g.fillStyle = hexA(S.edgeHighlight, .1);
             g.fillRect(x - 15, y - 10, 12, 2);
             g.fillRect(x + 3, y - 10, 12, 2)
         }
@@ -2684,17 +2937,17 @@
         function drawFloorLamp(g, cx, cy) {
             var x = lx(cx, cy),
                 y = ly(cx, cy);
-            g.fillStyle = "rgba(236,230,218,0.035)";
+            g.fillStyle = hexA(S.lampPool, .035);
             g.beginPath();
             g.ellipse(x, y + 2, 22, 9, 0, 0, TAU);
             g.fill();
-            g.strokeStyle = "#1a2531";
+            g.strokeStyle = S.metalDark;
             g.lineWidth = 1.4;
             g.beginPath();
             g.moveTo(x, y);
             g.lineTo(x, y - 26);
             g.stroke();
-            g.fillStyle = "#3a2b22";
+            g.fillStyle = S.oakSide;
             g.beginPath();
             g.moveTo(x - 7, y - 26);
             g.lineTo(x + 7, y - 26);
@@ -2702,7 +2955,7 @@
             g.lineTo(x - 4, y - 32);
             g.closePath();
             g.fill();
-            g.fillStyle = "rgba(236,230,218,0.10)";
+            g.fillStyle = hexA(S.lampPool, .1);
             g.beginPath();
             g.ellipse(x, y - 25, 5, 1.4, 0, 0, TAU);
             g.fill()
@@ -2717,7 +2970,7 @@
             var x2 = lx(b[0], b[1]),
                 y2 = ly(b[0], b[1]);
             var H = 28;
-            g.fillStyle = "#2a211b";
+            g.fillStyle = S.woodSide;
             g.beginPath();
             g.moveTo(x1, y1);
             g.lineTo(x2, y2);
@@ -2725,7 +2978,7 @@
             g.lineTo(x1, y1 - H);
             g.closePath();
             g.fill();
-            g.strokeStyle = "rgba(236,230,218,0.18)";
+            g.strokeStyle = hexA(S.edgeHighlight, .18);
             g.lineWidth = 1;
             g.stroke();
             g.strokeStyle = hexA(room.accent, .55);
@@ -2735,7 +2988,7 @@
             g.lineTo(x2, y2);
             g.lineTo(x2, y2 - H);
             g.stroke();
-            g.fillStyle = "#c8b28e";
+            g.fillStyle = S.label;
             g.beginPath();
             g.arc(lerp(x1, x2, .62), lerp(y1, y2, .62) - 12, 1.4, 0, TAU);
             g.fill();
@@ -2746,13 +2999,13 @@
             var plan = room.plan;
             var x = lx(plan.mx(1.55), plan.my(6.58)),
                 y = ly(plan.mx(1.55), plan.my(6.58));
-            g.fillStyle = "#141d27";
+            g.fillStyle = S.signBg;
             rr(g, x - 13, y - 23, 26, 8, 1.5);
             g.fill();
-            g.strokeStyle = "rgba(236,230,218,0.16)";
+            g.strokeStyle = hexA(S.paper, .16);
             g.lineWidth = .6;
             g.stroke();
-            g.fillStyle = "rgba(236,230,218,0.62)";
+            g.fillStyle = S.tagMute;
             g.font = "5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
             g.textAlign = "center";
             g.textBaseline = "middle";
@@ -2763,25 +3016,25 @@
 
         function buildCache(room) {
             var plan = room.plan;
-            var S = Math.min(2, Math.max(1, DPR || 1));
+            var SS = Math.min(2, Math.max(1, DPR || 1));
             var cache = plan.cache;
             var X = Math.round(cache.x),
                 Y = Math.round(cache.y),
                 CW = Math.round(cache.w),
                 CH = Math.round(cache.h);
             var cv = document.createElement("canvas");
-            cv.width = Math.ceil(CW * S);
-            cv.height = Math.ceil(CH * S);
+            cv.width = Math.ceil(CW * SS);
+            cv.height = Math.ceil(CH * SS);
             var g = cv.getContext("2d");
             if (!g) return null;
-            g.scale(S, S);
+            g.scale(SS, SS);
             g.translate(-X, -Y);
             g.save();
             g.translate(0, 62);
             g.scale(1, .5);
             var grad = g.createRadialGradient(0, 0, 12, 0, 0, plan.shadow);
-            grad.addColorStop(0, "rgba(0,0,0,0.58)");
-            grad.addColorStop(.6, "rgba(0,0,0,0.25)");
+            grad.addColorStop(0, hexA(S.vignetteStrong, A.shadow));
+            grad.addColorStop(.6, hexA(S.vignetteMid, A.shadow * .45));
             grad.addColorStop(1, "rgba(0,0,0,0)");
             g.fillStyle = grad;
             g.beginPath();
@@ -2802,7 +3055,7 @@
                 drawPrinter(g, plan.mx(9.5), plan.my(3.8));
                 drawFloorLamp(g, plan.mx(8.9), plan.my(7.4))
             } else if (room.archetype === "studio") {
-                drawEasel(g, plan.mx(8.7), plan.my(2.6));
+                drawEasel(g, room, plan.mx(8.7), plan.my(2.6));
                 drawWorktable(g, plan.mx(7.2), plan.my(5.0), 2.4 * plan.sx, 1.3 * plan.sy, room);
                 drawShelf(g, plan.mx(10.1), plan.my(3.2), 2.2 * shelfD, 20);
                 drawBench(g, plan.mx(6.4), plan.my(7.5), room);
@@ -2845,7 +3098,7 @@
         }
 
         function buildDeskCache(room) {
-            var S = Math.min(2, Math.max(1, DPR || 1));
+            var SS = Math.min(2, Math.max(1, DPR || 1));
             var plan = room.plan;
             var xs = [],
                 ys = [];
@@ -2871,11 +3124,11 @@
             var CW = xs.length ? Math.round(Math.max.apply(null, xs) + 84 - X) : 376;
             var CH = ys.length ? Math.round(Math.max.apply(null, ys) + 68 - Y) : 230;
             var cv = document.createElement("canvas");
-            cv.width = Math.ceil(CW * S);
-            cv.height = Math.ceil(CH * S);
+            cv.width = Math.ceil(CW * SS);
+            cv.height = Math.ceil(CH * SS);
             var g = cv.getContext("2d");
             if (!g) return null;
-            g.scale(S, S);
+            g.scale(SS, SS);
             g.translate(-X, -Y);
             if (plan.table) {
                 drawMeetingTable(g, room)
@@ -2927,7 +3180,7 @@
         function screenGlow(g, x, deskTop, w, h, stand, t) {
             var y = deskTop - stand - h;
             var pulse = reduced ? 1 : .9 + Math.sin(t * .003) * .1;
-            g.fillStyle = "rgba(94,234,212," + (.5 * pulse).toFixed(3) + ")";
+            g.fillStyle = hexA(STATUS.working, (.5 * pulse).toFixed(3));
             g.fillRect(x - w / 2 + 1.2, y + 1.2, w - 2.4, h - 2.4);
             g.fillStyle = "rgba(4,12,16,0.5)";
             g.fillRect(x - w / 2 + 2.4, y + 2.6, (w - 4.8) * .68, 1);
@@ -2947,8 +3200,8 @@
                 var lx0 = lerp(x4, x3, u);
                 var ly0 = lerp(y4, y3, u) - rack[4] * v;
                 var on = room.working && (reduced || (t * .0017 + i * .31) % 1 < .56);
-                var col = "#5eead4";
-                g.fillStyle = on ? col : "#26313f";
+                var col = STATUS.working;
+                g.fillStyle = on ? col : S.metalSide;
                 g.fillRect(room.ox + lx0 - .9, room.oy + ly0 - .9, 1.8, 1.8)
             }
         }
@@ -2957,7 +3210,7 @@
             if (!room.blocked) return;
             var plan = room.plan;
             var a = reduced ? .62 : .4 + .3 * Math.sin(t * .005);
-            g.strokeStyle = "rgba(251,191,36," + a.toFixed(3) + ")";
+            g.strokeStyle = hexA(STATUS.blocked, a.toFixed(3));
             g.lineWidth = 2.6 / view.z;
             g.lineJoin = "round";
             g.beginPath();
@@ -2979,19 +3232,19 @@
             var z = view.z;
             if (rec.eff === "blocked") {
                 var ring = reduced ? .7 : .5 + .35 * Math.sin(t * .005 + rec.phase);
-                g.strokeStyle = "rgba(251,191,36," + ring.toFixed(3) + ")";
+                g.strokeStyle = hexA(STATUS.blocked, ring);
                 g.lineWidth = 1.6 / z;
                 g.beginPath();
                 g.ellipse(f.x, f.y + 1, 11.5, 5.4, 0, 0, TAU);
                 g.stroke()
             }
             if (rec.id === selectedId && !rec.leaving) {
-                g.strokeStyle = "rgba(125,211,252,0.95)";
+                g.strokeStyle = hexA(S.selection, .95);
                 g.lineWidth = 1.8 / z;
                 g.beginPath();
                 g.ellipse(f.x, f.y + 1, 13, 6.2, 0, 0, TAU);
                 g.stroke();
-                g.strokeStyle = "rgba(125,211,252,0.30)";
+                g.strokeStyle = hexA(S.selection, .3);
                 g.lineWidth = .9 / z;
                 g.beginPath();
                 g.ellipse(f.x, f.y + 1, 9.5, 4.5, 0, 0, TAU);
@@ -3001,11 +3254,11 @@
 
         function drawAgent(g, rec, t, isSelected, skipRing) {
             var f = agentFeet(rec);
-            var outline = isSelected ? "#7dd3fc" : "#05080d";
+            var outline = isSelected ? S.selection : S.podEdge;
             var alpha = rec.alpha;
             if (alpha <= 0) return;
             g.globalAlpha = alpha;
-            g.fillStyle = "rgba(0,0,0,0.32)";
+            g.fillStyle = hexA(S.podEdge, A.shadow * .55);
             g.beginPath();
             g.ellipse(f.x, f.y + 1, 7.5, 2.9, 0, 0, TAU);
             g.fill();
@@ -3244,7 +3497,7 @@
                         var sx = (p.x - view.x) * view.z + W / 2;
                         var sy = (p.y - view.y) * view.z + H / 2;
                         if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
-                        ctx.fillStyle = "rgba(94,234,212," + a.toFixed(3) + ")";
+                        ctx.fillStyle = hexA(STATUS.working, a.toFixed(3));
                         ctx.fillText(p.glyph, sx, sy)
                     }
                 }
@@ -3338,8 +3591,8 @@
             var dim = rec.eff === "idle";
             ctx.save();
             ctx.globalAlpha = rec.alpha;
-            ctx.fillStyle = hovered || selected ? "rgba(8,13,20,0.97)" : "rgba(8,13,20,0.92)";
-            ctx.strokeStyle = rec.eff === "blocked" ? hexA(col, reduced ? .45 : .35 + .18 * Math.sin(t * .004)) : hexA(col, .22);
+            ctx.fillStyle = hovered || selected ? hexA(S.tagBg, .97) : hexA(S.tagBg, .92);
+            ctx.strokeStyle = hovered || selected ? S.selection : rec.eff === "blocked" ? hexA(col, reduced ? .45 : .35 + .18 * Math.sin(t * .004)) : S.tagBorder;
             ctx.lineWidth = 1;
             rr(ctx, rect.x + .5, rect.y + .5, w - 1, h - 1, 5);
             ctx.fill();
@@ -3352,7 +3605,7 @@
             ctx.textAlign = "left";
             ctx.textBaseline = "alphabetic";
             ctx.font = close ? SANS_NAME_CLOSE : SANS_NAME;
-            ctx.fillStyle = "#b8b1a4";
+            ctx.fillStyle = S.tagName;
             ctx.fillText(name, tx, ty);
             if (rec.isLead) {
                 ctx.fillStyle = hexA(roomOf(rec).accent, .85);
@@ -3366,7 +3619,7 @@
             }
             if (body) {
                 ctx.font = close ? SANS_TASK_CLOSE : SANS_TASK;
-                ctx.fillStyle = dim ? "#b8b1a4" : "#ece6da";
+                ctx.fillStyle = dim ? S.tagName : S.tagText;
                 ctx.textAlign = "left";
                 ctx.fillText(body, tx, ty + 14)
             }
@@ -3471,17 +3724,17 @@
                 ctx.moveTo(cx, by - 5);
                 ctx.lineTo(cx, by);
                 ctx.stroke();
-                ctx.fillStyle = "rgba(8,13,21,0.94)";
+                ctx.fillStyle = hexA(S.cardBg, .94);
                 rr(ctx, bx, by, lw, lh, 5);
                 ctx.fill();
-                ctx.strokeStyle = room.label.team ? hexA(room.accent, .55) : "rgba(148,163,184,0.16)";
+                ctx.strokeStyle = room.label.team ? hexA(room.accent, .55) : S.cardEdge;
                 ctx.lineWidth = 1;
                 rr(ctx, bx + .5, by + .5, lw - 1, lh - 1, 5);
                 ctx.stroke();
                 ctx.fillStyle = hexA(room.accent, .95);
                 rr(ctx, bx + 1, by + 1, 3, lh - 2, 1.5);
                 ctx.fill();
-                ctx.fillStyle = "#e2eaf4";
+                ctx.fillStyle = S.cardName;
                 ctx.font = compact ? SANS_11 : SANS_12;
                 ctx.textAlign = "left";
                 var labelName = compact && room.label.team ?
@@ -3494,20 +3747,20 @@
                     ctx.beginPath();
                     ctx.arc(bx + 13.5, by + 23.5, 2.1, 0, TAU);
                     ctx.fill();
-                    ctx.fillStyle = "#b8b1a4";
+                    ctx.fillStyle = S.cardTask;
                     ctx.font = SANS_TASK;
                     ctx.textAlign = "left";
                     var taskWidth = lw - 27 - (room.label.suffix ? 13 : 0);
                     ctx.fillText(fitText(ctx, room.label.task, taskWidth), bx + 19, by + 26);
                     if (room.label.suffix) {
-                        ctx.fillStyle = "#7f93a8";
+                        ctx.fillStyle = S.cardMute;
                         ctx.font = MONO_9;
                         ctx.textAlign = "right";
                         ctx.fillText(room.label.suffix, bx + lw - 8, by + 26);
                         ctx.textAlign = "left"
                     }
                 } else {
-                    ctx.fillStyle = room.label.team ? "#a9b6c4" : "#7f93a8";
+                    ctx.fillStyle = S.cardMute;
                     ctx.font = compact ? MONO_9 : MONO_10;
                     ctx.textAlign = "left";
                     ctx.fillText(fitText(ctx, room.label.count, lw - 22), bx + 12, by + (compact ? 24 : 28));
@@ -3518,11 +3771,11 @@
                     ctx.beginPath();
                     ctx.arc(bx + 13.5, by + 38.5, 2.2, 0, TAU);
                     ctx.fill();
-                    ctx.fillStyle = "#b8b1a4";
+                    ctx.fillStyle = S.cardTask;
                     ctx.font = SANS_TASK;
                     ctx.fillText(room.label.task, bx + 19, by + 42);
                     if (room.label.suffix) {
-                        ctx.fillStyle = "#7f93a8";
+                        ctx.fillStyle = S.cardMute;
                         ctx.font = MONO_10;
                         ctx.textAlign = "right";
                         ctx.fillText(room.label.suffix, bx + lw - 9, by + 42);
@@ -3589,7 +3842,7 @@
                     if (pr.pose === "seated") {
                         var sf = agentFeet(pr);
                         ctx.globalAlpha = pr.alpha;
-                        drawSeatedArms(ctx, pr, t, sf.x, sf.y, pr.id === selectedId ? "#7dd3fc" : "#05080d");
+                        drawSeatedArms(ctx, pr, t, sf.x, sf.y, pr.id === selectedId ? S.selection : S.podEdge);
                         ctx.globalAlpha = 1
                     }
                     if ((pr.pose === "seated" || pr.pose === "walk") && pr.id === selectedId && !pr.leaving) {
@@ -4058,6 +4311,7 @@
                 userMoved = true
             },
             setReducedMotion,
+            setTheme,
             destroy: function() {
                 if (destroyed) return;
                 destroyed = true;
@@ -4100,6 +4354,8 @@
         }
     }
     window.IsoSpace = {
-        create
+        create,
+        registerTheme,
+        getTheme
     }
 })();

@@ -1,6 +1,6 @@
 {
   "name": "herdr-iso-space",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "A 2.5D isometric virtual office for live Herdr Core (hc) agents.",
@@ -13,8 +13,8 @@
   "scripts": {
     "build:engine": "node scripts/build-engine.mjs",
     "build:app": "node scripts/build-app.mjs",
-    "build": "npm run build:engine && npm run build:app && tsc -p tsconfig.json",
-    "check:js": "node --check src/iso-engine.js && node --check src/app.js",
+    "build": "npm run build:engine && npm run build:app && npm run build:themes && tsc -p tsconfig.json",
+    "check:js": "node --check src/iso-engine.js && node --check src/app.js && for f in src/themes/*.js; do [ -e \"$f\" ] && node --check \"$f\"; done",
     "check": "npm run check:js && tsc -p tsconfig.json --noEmit",
     "check:assets": "node scripts/check-assets.mjs",
     "verify": "npm run build && npm run check && npm run check:assets && npm test",
@@ -23,7 +23,8 @@
     "dev": "tsx watch server/index.ts",
     "mock": "npm start -- --mock",
     "test": "node --import tsx --test test/*.test.ts",
-    "test:ws": "node scripts/test-ws.mjs"
+    "test:ws": "node scripts/test-ws.mjs",
+    "build:themes": "node scripts/build-themes.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"

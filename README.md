@@ -34,7 +34,8 @@ Built for a single operator on a private Tailscale network. Pure 2D Canvas, no W
 - One stylized avatar per agent, with deterministic colors. Working agents sit and type with lit monitors and drifting code particles. Blocked agents stand with a raised hand, an amber status rail, and a pulsing room edge. Idle agents walk to the pantry and breathe. Done and error mark the task tag for ten seconds, then settle to idle.
 - Task visibility at three zoom tiers: room cards show the top active task at overview, collision-managed agent tags show display name and task when zoomed in, and close zoom widens them. Idle agents never get an invented task.
 - Team rooms: when a terminal's OpenCode session has live subagents, the lead moves into `<workspace> / <lead>` as a war room. The wing is attached to its base office with a walkway, and both rooms paint the space name on the wall. Subagents take seats around the table. A larger team grows the war room from nook to wing. The room dissolves when the team finishes.
-- Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room and team counts, and Working / Needs input / Idle counts.
+- Top bar: connection state (`Connecting`, `Live`, `Reconnecting`, `Offline`), room and team counts, Working / Needs input / Idle counts, and a theme picker for Night, Blueprint, Ember, and Paper. Only the selected theme pack is fetched.
+- Themes: Night is the default ink-navy room. Blueprint is a drafting grid in blue linework, Ember is a charcoal workshop in copper and smoked wood, and Paper is a fully light editorial studio. The choice persists and a failed pack keeps the previous theme.
 - Inspector: workspace, path, agent id, role, the full current task with detail and kind, turn, relative last-active time, progress, team context, subagent list, a `Center` action, and a one-tap `Copy command` for `hc attach <address>`. `Rename` opens a dialog or mobile bottom sheet and persists a display alias on the server.
 - Desktop: drag to pan, wheel to zoom, click an agent or room, `Fit all`. Tapping an agent brings it into view and opens the inspector. Mobile: one-finger drag, two-finger pinch, bottom-sheet inspector, 44px tap targets. The canvas is keyboard focusable: arrows pan, `+`/`-` zoom, `0` fits, `[`/`]` cycle agents.
 - Rendering drops to 15fps when the tab is hidden and respects `prefers-reduced-motion`.
@@ -262,23 +263,26 @@ herdr-iso-space/
 │   └── types.ts             shared contract
 ├── src/
 │   ├── iso-engine.js        readable isometric renderer source
-│   └── app.js               readable WebSocket, HUD, inspector source
+│   ├── app.js               readable WebSocket, HUD, inspector source
+│   └── themes/              four readable theme packs
 ├── public/
 │   ├── index.html           shell + HUD
 │   ├── styles.css           dark instrument UI
 │   ├── iso-engine.js        generated minified renderer
 │   ├── app.js               generated minified client
+│   ├── themes/              generated lazy theme packs
 │   └── features/
 │       ├── index.html       static feature landing page at /features
 │       ├── features.css     landing page styles
 │       └── office.webp      real dashboard screenshot, simulator mode
 ├── test/                    node:test suites
-├── docs/                    contract, design, scene, and copy briefs
+├── docs/                    contract, design, scene, copy, and theme briefs
 ├── deploy/herdr-space.service
 ├── scripts/test-ws.mjs      protocol smoke test
 ├── scripts/check-assets.mjs byte budget and copy rules
 ├── scripts/build-engine.mjs terser build for the renderer
 ├── scripts/build-app.mjs    terser build for the client
+├── scripts/build-themes.mjs terser build for theme packs
 ├── DESIGN.md                visual direction and engine contract
 ├── QA.md                    test evidence, design gate, known gaps
 ├── CHANGELOG.md             release history
@@ -301,12 +305,12 @@ herdr-iso-space/
 
 Working prototype, verified against live hc 0.1.23 sessions, the OpenCode session database, and the built-in mock. No application auth, no frontend framework, no runtime frontend dependencies.
 
-- Dashboard payload: 130,124 bytes raw and 38,613 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 132,000-byte raw and 40,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js` and `app.js` are generated from `src/` and minified with terser.
+- Dashboard core: 147,358 bytes raw and 42,355 bytes gzip across `index.html`, `styles.css`, `iso-engine.js`, and `app.js`, under the 150,000-byte raw and 47,000-byte gzip budget checked by `npm run check:assets`, with zero external fonts, images, or libraries. `iso-engine.js`, `app.js`, and theme packs are generated from `src/` and minified with terser. Initial load adds exactly one theme pack of about 2.5KB raw and 1.2KB gzip.
 - The `/features` page is a separate static page. It loads one local WebP screenshot and does not load the dashboard scripts.
 - The floor reads as five places: office, lab, studio, library, and war room. Room cards show the top active task at overview; agent task tags appear when zoomed in and are collision-managed. Rooms grow from nook to floor to wing as the crew grows, and each size carries its own palette and props.
 - Team rooms are built from the OpenCode `session_v2` tree. A lead with visible subagents moves into `<workspace> / <lead>`, the war room sizes itself to the team, and the room dissolves when the subagents finish.
 - Rename is server-backed: `POST /api/rename`, atomic alias persistence outside the repository, duplicate-name rejection, and a native dialog with a mobile bottom sheet.
-- Browser checks: 1440x900, 390x844, and 320x700, no horizontal overflow, no page or console errors. Inspector, task tags, team context, rename save/reset/cancel, focus restore, keyboard cycling, reconnect, and the mobile sheet were exercised.
+- Browser checks: 1440x900, 390x844, and 320x700, no horizontal overflow, no page or console errors. Inspector, task tags, team context, rename save/reset/cancel, focus restore, keyboard cycling, reconnect, and the mobile sheet were exercised. Four themes were checked at all widths; only the selected pack is requested, switching back makes no request, Paper is light across the page, canvas, tags, cards, inspector, and rename dialog, and a failed pack keeps the previous theme.
 - Server checks: `tsc` clean, 9 unit tests, production build served from `dist/`, mock and live WebSocket payloads validated, graceful shutdown, traversal protection, and rename API status codes including 409.
 
 See [`QA.md`](QA.md) and [`docs/qa-features.md`](docs/qa-features.md) for the click-through, design gate, and known gaps. See [`CHANGELOG.md`](CHANGELOG.md) for release history and [`USAGE.md`](USAGE.md) for the resource snapshot.

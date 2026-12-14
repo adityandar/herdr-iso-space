@@ -101,12 +101,23 @@ Catatan: `/tmp/opencode` berisi artefak QA sekitar **290 MB** (screenshot dan fi
 
 | Halaman | Ukuran mentah | Perkiraan gzip |
 | --- | ---: | ---: |
-| Dashboard | 130,124 B | 38,613 B |
-| Features (HTML + CSS) | 26,803 B | 6,950 B |
-| Features (WebP) | 41,742 B | 41,742 B, sudah terkompresi |
-| Features total | 68,545 B | ±48,692 B |
+| Dashboard core | 147,358 B | 42,355 B |
+| Features (HTML + CSS) | 27,101 B | 7,050 B |
+| Features (WebP) | 31,104 B | 31,104 B, sudah terkompresi |
+| Features total | 58,205 B | ±38,154 B |
 
 Cloudflare biasanya mengompresi HTML, CSS, dan JS di edge. WebP tidak perlu dikompresi ulang.
+
+### Theme packs (lazy)
+
+| Pack | Raw | Gzip |
+| --- | ---: | ---: |
+| Night (default) | 2,456 B | 1,202 B |
+| Blueprint | 2,470 B | 1,203 B |
+| Ember | 2,453 B | 1,206 B |
+| Paper | 2,655 B | 1,298 B |
+
+Hanya satu pack yang di-fetch saat boot atau saat tema diganti. Muatan awal adalah dashboard core plus satu pack, sekitar 150 KB raw dan 43,6 KB gzip untuk Night.
 
 ### WebSocket
 

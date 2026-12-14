@@ -14,6 +14,15 @@ permission: "Permission",
 question: "Question",
 auth: "Sign in"
 };
+var themeMeta = [
+{ key: "night", label: "Night", preview: ["#05080f", "#0d1524", "#7dd3fc"] },
+{ key: "blueprint", label: "Blueprint", preview: ["#061019", "#10293f", "#9bd7ff"] },
+{ key: "ember", label: "Ember", preview: ["#0b0908", "#1f1814", "#7dd3fc"] },
+{ key: "paper", label: "Paper", preview: ["#f2ede3", "#fffdf8", "#0369a1"] }
+];
+var THEME_STORAGE = "herdr.theme";
+var themeCssTokens = ["--ink-950", "--ink-900", "--ink-850", "--ink-800", "--line", "--line-strong", "--paper", "--paper-dim", "--paper-mute", "--cyan", "--cyan-ink", "--glass", "--glass-border", "--shadow-color"];
+var themeStatusTokens = ["--working", "--blocked", "--idle", "--done", "--error"];
 
 var el = {
 canvas: doc.getElementById("office"),
@@ -27,6 +36,14 @@ countWorking: doc.getElementById("count-working"),
 countBlocked: doc.getElementById("count-blocked"),
 countIdle: doc.getElementById("count-idle"),
 fitBtn: doc.getElementById("fit-btn"),
+themeBtn: doc.getElementById("theme-btn"),
+themeName: doc.getElementById("theme-name"),
+themeSwatch: doc.getElementById("theme-swatch"),
+themeDialog: doc.getElementById("theme-dialog"),
+themeOptions: doc.getElementById("theme-options"),
+themeStatus: doc.getElementById("theme-status"),
+themeError: doc.getElementById("theme-error"),
+themeClose: doc.getElementById("theme-close"),
 inspector: doc.getElementById("inspector"),
 closeBtn: doc.getElementById("inspector-close"),
 wsKind: doc.getElementById("inspector-ws-kind"),
@@ -107,7 +124,15 @@ socketError: null,
 malformedWarned: false,
 drag: null,
 rename: null,
-teamSignature: ""
+teamSignature: "",
+theme: {
+key: themeMeta[0].key,
+pack: null,
+packs: {},
+cssNames: [],
+loading: "",
+request: null
+}
 };
 
 var motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -333,10 +358,12 @@ updateControls();
 return false;
 }
 try {
-var created = factory.create(el.canvas, {
+var options = {
 onSelect: handleHit,
 reducedMotion: motionQuery.matches
-});
+};
+if (state.theme.pack && state.theme.pack.scene) options.theme = state.theme.pack.scene;
+var created = factory.create(el.canvas, options);
 if (!created || typeof created.setState !== "function" || typeof created.fitAll !== "function") {
 throw new Error("IsoSpace.create returned an incomplete engine");
 }
@@ -344,6 +371,9 @@ state.engine = created;
 state.engineError = null;
 if (typeof state.engine.setState === "function") state.engine.setState(state.workspaces);
 if (typeof state.engine.setReducedMotion === "function") state.engine.setReducedMotion(motionQuery.matches);
+if (state.theme.pack && typeof state.engine.setTheme === "function") {
+state.engine.setTheme(state.theme.pack.scene || null);
+}
 if (typeof state.engine.fitAll === "function") state.engine.fitAll();
 applyStateLayer();
 updateControls();
@@ -1158,6 +1188,319 @@ toast(mobileQuery.matches ? "Select the command and copy it" : "Press Ctrl+C to 
 });
 }
 
+function themeEntry(key) {
+for (var i = 0; i < themeMeta.length; i += 1) {
+if (themeMeta[i].key === key) return themeMeta[i];
+}
+return null;
+}
+
+function themeLabel(key) {
+var entry = themeEntry(key);
+return entry ? entry.label : themeMeta[0].label;
+}
+
+function themeVersion() {
+var meta = doc.querySelector('meta[name="herdr-version"]');
+var version = meta ? asString(meta.getAttribute("content"), "") : "";
+return version || "1";
+}
+
+function storedThemeKey() {
+try {
+var stored = window.localStorage.getItem(THEME_STORAGE);
+if (stored && themeEntry(stored)) return stored;
+} catch (err) {
+/* Storage can be blocked; the default theme still applies. */
+}
+return themeMeta[0].key;
+}
+
+function rememberTheme(key) {
+try {
+window.localStorage.setItem(THEME_STORAGE, key);
+return true;
+} catch (err) {
+return false;
+}
+}
+
+function themeSwatch(colors) {
+var swatch = doc.createElement("span");
+swatch.className = "theme-swatch";
+swatch.setAttribute("aria-hidden", "true");
+for (var i = 0; i < 3; i += 1) {
+var band = doc.createElement("i");
+band.style.backgroundColor = colors[i] || colors[0] || "transparent";
+swatch.appendChild(band);
+}
+return swatch;
+}
+
+function paintThemeSwatch(node, colors) {
+if (!node) return;
+var bands = node.children;
+for (var i = 0; i < bands.length; i += 1) {
+bands[i].style.backgroundColor = colors[i] || colors[0] || "transparent";
+}
+}
+
+function themePackValid(pack) {
+if (!pack || typeof pack !== "object") return false;
+if (pack.colorScheme !== "dark" && pack.colorScheme !== "light") return false;
+if (!pack.scene || typeof pack.scene !== "object") return false;
+if (!pack.css || typeof pack.css !== "object") return false;
+if (!Array.isArray(pack.preview) || typeof pack.preview[0] !== "string") return false;
+var tokens = pack.colorScheme === "light" ? themeCssTokens.concat(themeStatusTokens) : themeCssTokens;
+for (var i = 0; i < tokens.length; i += 1) {
+var value = pack.css[tokens[i]];
+if (typeof value !== "string" || !value) return false;
+}
+return true;
+}
+
+function setThemeStatus(message) {
+if (el.themeStatus) el.themeStatus.textContent = message || "";
+}
+
+function setThemeError(message) {
+if (!el.themeError) return;
+el.themeError.textContent = message || "";
+el.themeError.hidden = !message;
+}
+
+function updateThemeTrigger() {
+var shown = themeEntry(state.theme.loading) ? state.theme.loading : state.theme.key;
+var entry = themeEntry(shown) || themeMeta[0];
+setText(el.themeName, entry.label);
+if (el.themeBtn) {
+el.themeBtn.setAttribute("aria-label", "Theme: " + entry.label);
+if (state.theme.loading) el.themeBtn.setAttribute("aria-busy", "true");
+else el.themeBtn.removeAttribute("aria-busy");
+}
+paintThemeSwatch(el.themeSwatch, entry.preview);
+}
+
+function renderThemeOptions() {
+if (!el.themeOptions) return;
+if (el.themeOptions.children.length) {
+updateThemeOptions();
+return;
+}
+var fragment = doc.createDocumentFragment();
+themeMeta.forEach(function (entry) {
+var button = doc.createElement("button");
+button.type = "button";
+button.className = "theme-option";
+button.setAttribute("data-theme", entry.key);
+button.appendChild(themeSwatch(entry.preview));
+var name = doc.createElement("span");
+name.className = "theme-option-name";
+name.textContent = entry.label;
+var slot = doc.createElement("span");
+slot.className = "theme-option-state";
+button.appendChild(name);
+button.appendChild(slot);
+button.addEventListener("click", function () {
+activateTheme(entry.key);
+});
+fragment.appendChild(button);
+});
+el.themeOptions.replaceChildren(fragment);
+updateThemeOptions();
+}
+
+function updateThemeOptions() {
+if (!el.themeOptions) return;
+var theme = state.theme;
+if (theme.loading) el.themeOptions.setAttribute("aria-busy", "true");
+else el.themeOptions.removeAttribute("aria-busy");
+var buttons = el.themeOptions.querySelectorAll(".theme-option");
+for (var i = 0; i < buttons.length; i += 1) {
+var key = buttons[i].getAttribute("data-theme");
+var slot = buttons[i].querySelector(".theme-option-state");
+var loading = theme.loading === key;
+if (key === theme.key) buttons[i].setAttribute("aria-pressed", "true");
+else buttons[i].setAttribute("aria-pressed", "false");
+if (loading) {
+buttons[i].setAttribute("aria-busy", "true");
+if (slot) slot.textContent = "Loading";
+} else {
+buttons[i].removeAttribute("aria-busy");
+if (slot) slot.textContent = key === theme.key ? "Current" : "";
+}
+if (theme.loading) buttons[i].setAttribute("aria-disabled", "true");
+else buttons[i].removeAttribute("aria-disabled");
+}
+}
+
+function focusThemeTrigger() {
+if (el.themeBtn) el.themeBtn.focus({ preventScroll: true });
+}
+
+function openThemeDialog() {
+if (!el.themeDialog || el.themeDialog.open) return;
+renderThemeOptions();
+setThemeError("");
+setThemeStatus(state.theme.loading ? "Loading " + themeLabel(state.theme.loading) + "." : "");
+el.themeBtn.setAttribute("aria-expanded", "true");
+el.themeDialog.showModal();
+var active = el.themeOptions.querySelector('[data-theme="' + state.theme.key + '"]');
+if (active) active.focus();
+}
+
+function closeThemeDialog() {
+if (!el.themeDialog || !el.themeDialog.open || state.theme.loading) return;
+el.themeDialog.close();
+}
+
+function themeDialogClosed() {
+if (el.themeBtn) el.themeBtn.setAttribute("aria-expanded", "false");
+setThemeStatus("");
+setThemeError("");
+updateThemeOptions();
+var active = doc.activeElement;
+if (!active || active === doc.body) focusThemeTrigger();
+}
+
+function loadThemePack(key) {
+var theme = state.theme;
+if (theme.packs[key]) return Promise.resolve(theme.packs[key]);
+if (theme.request) return theme.request;
+var request = new Promise(function (resolve, reject) {
+var script = doc.createElement("script");
+var finish = function (pack, reason) {
+if (script.parentNode) script.parentNode.removeChild(script);
+if (pack) {
+theme.packs[key] = pack;
+resolve(pack);
+} else {
+reject(new Error(reason));
+}
+};
+script.src = "/themes/" + key + ".js?v=" + encodeURIComponent(themeVersion());
+script.async = true;
+script.onload = function () {
+var factory = window.IsoSpace;
+var pack = factory && typeof factory.getTheme === "function" ? factory.getTheme(key) : null;
+if (themePackValid(pack)) finish(pack);
+else finish(null, "theme pack is incomplete");
+};
+script.onerror = function () {
+finish(null, "theme pack failed to load");
+};
+theme.loading = key;
+doc.head.appendChild(script);
+});
+theme.request = request;
+var settled = function () {
+if (theme.request !== request) return;
+theme.request = null;
+theme.loading = "";
+};
+request.then(settled, settled);
+return request;
+}
+
+function applyTheme(key, pack) {
+var root = doc.documentElement;
+var theme = state.theme;
+for (var i = 0; i < theme.cssNames.length; i += 1) {
+root.style.removeProperty(theme.cssNames[i]);
+}
+theme.cssNames = [];
+Object.keys(pack.css).forEach(function (name) {
+if (name.slice(0, 2) !== "--") return;
+var value = pack.css[name];
+if (typeof value !== "string" || !value) return;
+root.style.setProperty(name, String(value));
+theme.cssNames.push(name);
+});
+root.dataset.theme = key;
+var scheme = pack.colorScheme === "light" ? "light" : "dark";
+root.style.colorScheme = scheme;
+var schemeMeta = doc.querySelector('meta[name="color-scheme"]');
+if (schemeMeta) schemeMeta.setAttribute("content", scheme);
+var colorMeta = doc.querySelector('meta[name="theme-color"]');
+var background = asString(pack.preview[0], "");
+if (colorMeta && background) colorMeta.setAttribute("content", background);
+theme.key = key;
+theme.pack = pack;
+if (state.engine && typeof state.engine.setTheme === "function") {
+try {
+state.engine.setTheme(pack.scene || null);
+} catch (err) {
+if (window.console && typeof window.console.warn === "function") {
+window.console.warn("Herdr Space: the office renderer rejected theme tokens", err);
+}
+}
+}
+var remembered = rememberTheme(key);
+updateThemeTrigger();
+return remembered;
+}
+
+function themeToast(key, remembered) {
+var message = "Theme set to " + themeLabel(key) + ".";
+return remembered ? message : message + " It will reset when you reload.";
+}
+
+function finishTheme(key, pack) {
+var remembered = applyTheme(key, pack);
+updateThemeOptions();
+setThemeStatus("");
+if (el.themeDialog && el.themeDialog.open) el.themeDialog.close();
+focusThemeTrigger();
+toast(themeToast(key, remembered));
+}
+
+function activateTheme(key) {
+var theme = state.theme;
+if (theme.loading || !themeEntry(key)) return;
+if (theme.packs[key]) {
+finishTheme(key, theme.packs[key]);
+return;
+}
+theme.loading = key;
+setThemeError("");
+setThemeStatus("Loading " + themeLabel(key) + ".");
+updateThemeOptions();
+updateThemeTrigger();
+loadThemePack(key).then(function (pack) {
+var remembered = applyTheme(key, pack);
+updateThemeOptions();
+setThemeStatus("");
+if (el.themeDialog && el.themeDialog.open) el.themeDialog.close();
+focusThemeTrigger();
+toast(themeToast(key, remembered));
+}, function () {
+updateThemeOptions();
+updateThemeTrigger();
+setThemeStatus("");
+setThemeError(themeLabel(key) + " did not load. " + themeLabel(state.theme.key) + " is still active.");
+});
+}
+
+function startTheme() {
+var key = storedThemeKey();
+state.theme.loading = key;
+updateThemeTrigger();
+loadThemePack(key).then(function (pack) {
+applyTheme(key, pack);
+updateThemeOptions();
+if (el.themeDialog && el.themeDialog.open) setThemeStatus("");
+}, function () {
+updateThemeOptions();
+updateThemeTrigger();
+if (el.themeDialog && el.themeDialog.open) {
+setThemeStatus("");
+setThemeError("The saved theme did not load. " + themeLabel(themeMeta[0].key) + " is active.");
+} else if (key !== themeMeta[0].key) {
+toast("The saved theme did not load. " + themeLabel(themeMeta[0].key) + " is active.", 4200);
+}
+});
+}
+
 function isTypingTarget(target) {
 if (!target || !target.tagName) return false;
 var tag = target.tagName.toLowerCase();
@@ -1370,6 +1713,25 @@ el.fitBtn.addEventListener("click", function () {
 if (state.engine && typeof state.engine.fitAll === "function") state.engine.fitAll();
 });
 
+if (el.themeBtn) {
+el.themeBtn.addEventListener("click", openThemeDialog);
+}
+
+if (el.themeDialog) {
+el.themeDialog.addEventListener("cancel", function (event) {
+if (state.theme.loading) event.preventDefault();
+});
+el.themeDialog.addEventListener("click", function (event) {
+if (event.target !== el.themeDialog) return;
+closeThemeDialog();
+});
+el.themeDialog.addEventListener("close", themeDialogClosed);
+}
+
+if (el.themeClose) {
+el.themeClose.addEventListener("click", closeThemeDialog);
+}
+
 el.closeBtn.addEventListener("click", function () {
 closeInspector();
 });
@@ -1516,6 +1878,7 @@ updateCounts();
 updateControls();
 setConnection("connecting");
 bindEvents();
+startTheme();
 startTimers();
 connect(false);
 }
