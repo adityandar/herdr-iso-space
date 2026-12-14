@@ -566,6 +566,8 @@ function normalize(
         path: terminalPath || "/",
         kind: "team",
         archetype: "war-room",
+        spaceId: workspaceId,
+        spaceName: displayName,
         parentAgentId: terminal.address,
         agents,
       });
@@ -603,6 +605,8 @@ function normalize(
       path: bestPath || "/",
       kind: "workspace",
       archetype: archetypeFor(group.name),
+      spaceId: group.id,
+      spaceName: group.name,
       parentAgentId: null,
       agents: sortAgents(group.agents),
     });
@@ -622,6 +626,8 @@ function fingerprintWorkspaces(workspaces: Workspace[]): string {
       path: workspace.path,
       kind: workspace.kind,
       archetype: workspace.archetype,
+      spaceId: workspace.spaceId,
+      spaceName: workspace.spaceName,
       parentAgentId: workspace.parentAgentId,
       agents: workspace.agents.map((agent) => ({
         id: agent.id,

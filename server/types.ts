@@ -72,6 +72,10 @@ export interface Workspace {
   kind: RoomKind;
   /** Interior style, chosen from the room name by the server. */
   archetype: RoomArchetype;
+  /** Base workspace id this room belongs to. A base room points at itself. */
+  spaceId: string;
+  /** Base workspace name, painted on the room wall. */
+  spaceName: string;
   /** Lead terminal id for team rooms, null for workspace rooms. */
   parentAgentId: string | null;
   /** Agents in this room, working/blocked first then done/error/idle. */

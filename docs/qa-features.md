@@ -2,7 +2,7 @@
 
 Date: 2026-12-14, 02:42 to 02:47 WIB
 Scope: final working tree at `/home/adityandar/projects/coding/herdr-iso-space` (version 1.1.0)
-Verdict after remediation: **PASS WITH NOTES**. The original run failed on F1 to F4; those blockers were fixed and retested. F8 remains a headless-only performance note for a real-display retest. Original findings are kept below.
+Verdict after remediation: **PASS WITH NOTES** for 1.1.0 and **PASS** for the 1.2.0 follow-up. The original run failed on F1 to F4; those blockers were fixed and retested. F8 remains a headless-only performance note for a real-display retest. Original findings are kept below.
 
 The tree changed several times during this pass. The final evidence below was collected after a 120 second stable window and a fresh `npm run verify`. If the tree moves again, this gate is stale.
 
@@ -316,3 +316,20 @@ Final retest on the remediated tree:
 - 1440x900 and 320x700 with 6 rooms: no horizontal overflow, no console or page errors, all pods and cards visible.
 - Rename unchanged submit closes quietly; original API matrix unchanged.
 - The gate is now **PASS WITH NOTES**. The only open item is a real-display retest of the 60fps target at 1440x900 with 6 rooms.
+
+## 12. Follow-up 1.2.0: connected wings and wall names
+
+Scope: team rooms became connected wings of the base office, and every room now paints `spaceName` on the back wall. Retest on the same mock and Chromium:
+
+| Check | Result |
+| --- | --- |
+| `npm run verify` | PASS, 9/9 unit tests |
+| `npm run check:assets` | PASS, 124,014 of 125,000 bytes raw and 36,475 of 40,000 gzip |
+| WS payload | PASS, every workspace has string `spaceId` and `spaceName`; a team room points at its base space |
+| Desktop 1440x900 | Base wing sits right of the base room with a lit walkway; wall name readable at close zoom; no overflow or console errors |
+| 390x844 and 320x700 | Wing stacks below the base room with a vertical walkway; six rooms fit above the controls; no overflow or console errors |
+| Wall name | `atlas-ops`, `katalogin-backend`, `nightshift-ui`, `research-notes` painted on their respective walls, team wings use the base space name |
+| Rename | Save/reset/cancel still pass; alias is server-backed |
+| Budget after feature | 124,014 raw and 36,475 gzip, 986 raw bytes and 3,525 gzip bytes of headroom |
+
+Gate for 1.2.0: **PASS**. The only carried note remains the real-display retest of the 60fps target at 1440x900 with more than four rooms.

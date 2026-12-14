@@ -60,7 +60,7 @@ function checkState(message) {
   let agents = 0;
   let teams = 0;
   for (const workspace of message.workspaces) {
-    for (const key of ["id", "name", "path"]) {
+    for (const key of ["id", "name", "path", "kind", "archetype", "spaceId", "spaceName"]) {
       if (typeof workspace[key] !== "string") throw new Error(`workspace.${key} missing`);
     }
     if (!["workspace", "team"].includes(workspace.kind)) {

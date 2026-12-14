@@ -163,3 +163,7 @@ The implementation follows the newer `AGENTS.md` and the final note in `docs/des
 - `docs/copy-subagent-rooms.md` still shows an `opencode-t11 team` plate and recommends `Context` over `Team`; only the heading recommendation is not yet applied.
 
 Update those docs in the same change that applies the fixes. Do not change code or docs in this review.
+
+## 7. Follow-up 1.2.0
+
+The team room is now a connected wing of the base office. Desktop draws a lit walkway from the base room's right corner to the wing's left corner; 320 and 390 stack the wing below with a vertical walkway. The base space name is painted on the wall of both pods. This makes the relationship physical rather than only textual, and keeps the room cards as the readable overview layer.

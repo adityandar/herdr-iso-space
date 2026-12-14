@@ -57,6 +57,8 @@ interface Workspace {
   path: string;
   kind: RoomKind;                 // new
   archetype: RoomArchetype;       // new, server chooses from the name
+  spaceId: string;                // new, base workspace id (self for a base room)
+  spaceName: string;              // new, base workspace name painted on the wall
   parentAgentId: string | null;   // new, lead terminal id for team rooms
   agents: Agent[];
 }
@@ -137,7 +139,8 @@ Rules:
 - Workspace rooms use their archetype layout and keep a pantry corner where
   idle agents gather.
 - Room signs sit on the room's front edge. Team rooms show the lead name, the
-  subagent count, and a `team` marker.
+  subagent count, and a `team` marker. The base space name is painted on the
+  room wall (`spaceName`), including on a team wing.
 - No new global. No DOM access outside the canvas. No frontend dependency.
 
 ## Mock requirements

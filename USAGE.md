@@ -101,10 +101,10 @@ Catatan: `/tmp/opencode` berisi artefak QA sekitar **290 MB** (screenshot dan fi
 
 | Halaman | Ukuran mentah | Perkiraan gzip |
 | --- | ---: | ---: |
-| Dashboard | 120,620 B | 35,457 B |
-| Features (HTML + CSS) | 26,435 B | 6,860 B |
-| Features (WebP) | 35,422 B | 35,422 B, sudah terkompresi |
-| Features total | 61,857 B | ±42,282 B |
+| Dashboard | 124,014 B | 36,475 B |
+| Features (HTML + CSS) | 26,582 B | 6,900 B |
+| Features (WebP) | 37,014 B | 37,014 B, sudah terkompresi |
+| Features total | 63,596 B | ±43,914 B |
 
 Cloudflare biasanya mengompresi HTML, CSS, dan JS di edge. WebP tidak perlu dikompresi ulang.
 

@@ -442,18 +442,110 @@
         };
 
         function layoutRooms() {
-            var cols = W === 0 ? 2 : W >= 900 ? 2 : 1;
-            var n = rooms.length;
-            var rows = Math.max(1, Math.ceil(n / cols));
-            var cellW = 650,
-                cellH = 400;
-            for (var i = 0; i < n; i++) {
-                var col = i % cols;
-                var row = Math.floor(i / cols);
-                rooms[i].ox = (col - (cols - 1) / 2) * cellW;
-                rooms[i].oy = (row - (rows - 1) / 2) * cellH
+            var byId = Object.create(null);
+            var teamsBySpace = Object.create(null);
+            var i, room;
+            for (i = 0; i < rooms.length; i++) {
+                room = rooms[i];
+                byId[room.id] = room;
+                if (room.kind === "team") {
+                    var list = teamsBySpace[room.spaceId];
+                    if (!list) {
+                        list = [];
+                        teamsBySpace[room.spaceId] = list
+                    }
+                    list.push(room)
+                }
             }
-            return cols
+            var clusters = [];
+            var seen = Object.create(null);
+            for (i = 0; i < rooms.length; i++) {
+                room = rooms[i];
+                if (seen[room.id]) continue;
+                var base = room.kind === "team" ? byId[room.spaceId] : room;
+                if (base && base.kind === "team") base = null;
+                if (base) {
+                    if (seen[base.id]) {
+                        seen[room.id] = true;
+                        continue
+                    }
+                    var teams = teamsBySpace[base.spaceId] || [];
+                    var visibleTeams = [];
+                    for (var t = 0; t < teams.length; t++) {
+                        if (teams[t] !== base) visibleTeams.push(teams[t])
+                    }
+                    var narrow = W < 600;
+                    clusters.push({
+                        base,
+                        teams: visibleTeams,
+                        width: visibleTeams.length > 0 && !narrow ? 1200 : 560,
+                        height: narrow
+                            ? 280 + visibleTeams.length * 380
+                            : 280 + Math.max(0, visibleTeams.length - 1) * 380
+                    });
+                    seen[base.id] = true;
+                    for (var v = 0; v < visibleTeams.length; v++) seen[visibleTeams[v].id] = true
+                } else {
+                    clusters.push({
+                        base: room,
+                        teams: [],
+                        width: 560,
+                        height: 280
+                    });
+                    seen[room.id] = true
+                }
+            }
+
+            var maxRowWidth = W >= 900 ? 1320 : 640;
+            var gapX = 90,
+                gapY = 120;
+            var rows = [];
+            var current = null;
+            for (var c = 0; c < clusters.length; c++) {
+                var cluster = clusters[c];
+                var needed = (current ? current.width + gapX : 0) + cluster.width;
+                if (current && needed > maxRowWidth) {
+                    rows.push(current);
+                    current = null
+                }
+                if (!current) current = { clusters: [], width: 0, height: 0 };
+                current.width += (current.clusters.length > 0 ? gapX : 0) + cluster.width;
+                if (cluster.height > current.height) current.height = cluster.height;
+                current.clusters.push(cluster)
+            }
+            if (current) rows.push(current);
+
+            var totalHeight = 0;
+            for (var r = 0; r < rows.length; r++) {
+                totalHeight += rows[r].height;
+                if (r > 0) totalHeight += gapY
+            }
+            var y = -totalHeight / 2;
+            for (var r2 = 0; r2 < rows.length; r2++) {
+                var row = rows[r2];
+                var x = -row.width / 2;
+                var rowCenter = y + row.height / 2;
+                for (var k = 0; k < row.clusters.length; k++) {
+                    var item = row.clusters[k];
+                    var baseRoom = item.base;
+                    baseRoom.ox = x + 280;
+                    baseRoom.oy = rowCenter;
+                    var narrowRow = W < 600;
+                    for (var n = 0; n < item.teams.length; n++) {
+                        var team = item.teams[n];
+                        if (narrowRow) {
+                            team.ox = baseRoom.ox;
+                            team.oy = baseRoom.oy + (n + 1) * 380
+                        } else {
+                            team.ox = baseRoom.ox + 640;
+                            team.oy = baseRoom.oy + (item.teams.length > 1 ? (n - (item.teams.length - 1) / 2) * 380 : 0)
+                        }
+                    }
+                    x += item.width + gapX
+                }
+                y += row.height + gapY
+            }
+            return W >= 900 ? 2 : 1
         }
 
         function dropCaches() {
@@ -496,7 +588,7 @@
                 padTop = W < 900 ? 84 : 64,
                 padBottom = W < 900 ? 124 : 96;
             var z = Math.min(1.05, (W - padX * 2) / (maxX - minX), (H - padTop - padBottom) / (maxY - minY));
-            z = clamp(z, .18, 2.2);
+            z = clamp(z, .15, 2.2);
             target.x = (minX + maxX) / 2;
             target.y = (minY + maxY) / 2 + (padBottom - padTop) / (2 * z);
             target.z = z;
@@ -511,7 +603,7 @@
         }
 
         function zoomAt(sx, sy, factor) {
-            var nz = clamp(target.z * factor, .18, 2.2);
+            var nz = clamp(target.z * factor, .15, 2.2);
             if (Math.abs(nz - target.z) < 1e-4) return;
             var wx = (sx - W / 2) / target.z + target.x;
             var wy = (sy - H / 2) / target.z + target.y;
@@ -556,7 +648,7 @@
             return LAYOUTS[archetype] || LAYOUTS.office
         }
 
-        function makeRoom(id, name, archetype, kind) {
+        function makeRoom(id, name, archetype, kind, spaceId, spaceName) {
             var h = hashStr(id);
             var layout = roomLayout(archetype);
             return {
@@ -564,6 +656,8 @@
                 name: name || id,
                 archetype: layout.archetype,
                 kind: kind === "team" ? "team" : "workspace",
+                spaceId: spaceId || id,
+                spaceName: spaceName || name || id,
                 parentAgentId: null,
                 subagentCount: 0,
                 leadName: "",
@@ -779,6 +873,8 @@
                     name,
                     archetype: typeof w.archetype === "string" ? w.archetype : "office",
                     kind: w.kind === "team" ? "team" : "workspace",
+                    spaceId: typeof w.spaceId === "string" ? w.spaceId : wid,
+                    spaceName: typeof w.spaceName === "string" ? w.spaceName : name,
                     parentAgentId: typeof w.parentAgentId === "string" ? w.parentAgentId : null,
                     subagentCount: typeof w.subagentCount === "number" ? w.subagentCount : teamLead ? teamLead.subagentCount : 0,
                     leadName: typeof w.leadName === "string" ? w.leadName : teamLead ? teamLead.name : "",
@@ -792,7 +888,7 @@
                 var d = desired[k];
                 var room = oldRooms[d.id];
                 if (!room) {
-                    room = makeRoom(d.id, d.name, d.archetype, d.kind)
+                    room = makeRoom(d.id, d.name, d.archetype, d.kind, d.spaceId, d.spaceName)
                 } else if (room.archetype !== d.archetype) {
                     room.archetype = roomLayout(d.archetype).archetype;
                     room.accent = roomLayout(d.archetype).accent;
@@ -802,6 +898,11 @@
                 }
                 room.name = d.name;
                 room.kind = d.kind;
+                if (room.spaceName !== d.spaceName) {
+                    room.spaceName = d.spaceName;
+                    room.cache = null
+                }
+                room.spaceId = d.spaceId;
                 room.parentAgentId = d.parentAgentId;
                 room.subagentCount = d.subagentCount;
                 room.leadName = d.leadName;
@@ -1451,6 +1552,86 @@
             return [x1, y1, x2, y2, height]
         }
 
+        function drawConnectors() {
+            for (var i = 0; i < rooms.length; i++) {
+                var room = rooms[i];
+                if (room.kind !== "team") continue;
+                var base = roomById[room.spaceId];
+                if (!base || base.kind === "team") continue;
+                var horizontal = Math.abs(room.ox - base.ox) > 100;
+                var x1 = base.ox + (horizontal ? 280 : 28),
+                    y1 = base.oy + (horizontal ? 14 : 140);
+                var x2 = room.ox - (horizontal ? 280 : 28),
+                    y2 = room.oy - (horizontal ? 14 : 140);
+                var dx = x2 - x1,
+                    dy = y2 - y1;
+                var len = Math.sqrt(dx * dx + dy * dy);
+                if (len < 4) continue;
+                var nx = -dy / len * 14,
+                    ny = dx / len * 14;
+                ctx.fillStyle = "rgba(0,0,0,0.32)";
+                ctx.beginPath();
+                ctx.moveTo(x1 + nx, y1 + ny + 3);
+                ctx.lineTo(x2 + nx, y2 + ny + 3);
+                ctx.lineTo(x2 - nx, y2 - ny + 3);
+                ctx.lineTo(x1 - nx, y1 - ny + 3);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = "#223447";
+                ctx.strokeStyle = hexA(room.accent, .55);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x1 + nx, y1 + ny);
+                ctx.lineTo(x2 + nx, y2 + ny);
+                ctx.lineTo(x2 - nx, y2 - ny);
+                ctx.lineTo(x1 - nx, y1 - ny);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.strokeStyle = hexA(room.accent, .26);
+                ctx.lineWidth = .7;
+                var steps = Math.max(2, Math.floor(len / 14));
+                for (var s = 1; s < steps; s++) {
+                    var q = s / steps;
+                    var mx = lerp(x1, x2, q),
+                        my = lerp(y1, y2, q);
+                    ctx.beginPath();
+                    ctx.moveTo(mx + nx * .86, my + ny * .86);
+                    ctx.lineTo(mx - nx * .86, my - ny * .86);
+                    ctx.stroke();
+                    if (s % 2 === 0) {
+                        ctx.fillStyle = hexA(room.accent, .6);
+                        ctx.fillRect(mx + nx - 1, my + ny - 1, 2, 2);
+                        ctx.fillRect(mx - nx - 1, my - ny - 1, 2, 2)
+                    }
+                }
+                ctx.strokeStyle = hexA(room.accent, .55);
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(x1 + nx, y1 + ny);
+                ctx.lineTo(x2 + nx, y2 + ny);
+                ctx.moveTo(x1 - nx, y1 - ny);
+                ctx.lineTo(x2 - nx, y2 - ny);
+                ctx.stroke();
+                ctx.strokeStyle = "#05080d";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x1 + nx * 1.1, y1 + ny * 1.1);
+                ctx.lineTo(x1 - nx * 1.1, y1 - ny * 1.1);
+                ctx.moveTo(x2 + nx * 1.1, y2 + ny * 1.1);
+                ctx.lineTo(x2 - nx * 1.1, y2 - ny * 1.1);
+                ctx.stroke();
+                ctx.strokeStyle = hexA(room.accent, .7);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x1 + nx * 1.1, y1 + ny * 1.1);
+                ctx.lineTo(x1 - nx * 1.1, y1 - ny * 1.1);
+                ctx.moveTo(x2 + nx * 1.1, y2 + ny * 1.1);
+                ctx.lineTo(x2 - nx * 1.1, y2 - ny * 1.1);
+                ctx.stroke()
+            }
+        }
+
         function drawWalls(g, room) {
             var T = [-28, -140],
                 R = [280, 14],
@@ -1518,6 +1699,7 @@
                 drawWallArt(g, T, L, .32, .46, 11, 8, room.accent)
             }
             drawWhiteboard(g, room, T, R);
+            drawSpaceSign(g, room, T, R);
             if (room.archetype === "office" || room.archetype === "library") {
                 var u = .62;
                 var cxx = lerp(T[0], L[0], u),
@@ -1547,6 +1729,26 @@
                 g.lineTo(lerp(T[0], R[0], .42), lerp(T[1], R[1], .42) - 6);
                 g.stroke()
             }
+        }
+
+        function drawSpaceSign(g, room, T, R) {
+            var p = wallPanel(g, T, R, .06, .44, 13, 12, "#0b111a", hexA(room.accent, .7));
+            g.fillStyle = hexA(room.accent, .9);
+            g.fillRect(p[0] + 2.5, p[1] - 23, 2.2, 2.2);
+            var cx = (p[0] + p[2]) / 2,
+                cy = (p[1] + p[3]) / 2 - 18.5;
+            g.save();
+            g.translate(cx, cy);
+            g.rotate(Math.atan2(p[3] - p[1], p[2] - p[0]));
+            g.font = "600 9px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillStyle = "#e2eaf4";
+            var name = String(room.spaceName || room.name || room.id);
+            g.fillText(fitText(g, name, 138), 0, 0);
+            g.textAlign = "left";
+            g.textBaseline = "alphabetic";
+            g.restore()
         }
 
         function drawWhiteboard(g, room, T, R) {
@@ -2940,6 +3142,7 @@
             ctx.translate(W / 2, H / 2);
             ctx.scale(z, z);
             ctx.translate(-view.x, -view.y);
+            drawConnectors();
             for (var i = 0; i < rooms.length; i++) {
                 var room = rooms[i];
                 if (!roomVisible(room)) continue;
@@ -3208,7 +3411,7 @@
                         var dx = arr[1].x - arr[0].x;
                         var dy = arr[1].y - arr[0].y;
                         var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-                        var nz = clamp(pinch.z * (dist / pinch.d), .18, 2.2);
+                        var nz = clamp(pinch.z * (dist / pinch.d), .15, 2.2);
                         target.z = nz;
                         target.x = pinch.wx - (mx - W / 2) / nz;
                         target.y = pinch.wy - (my - H / 2) / nz;
